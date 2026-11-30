@@ -5,6 +5,7 @@ import { AnalysisPanel } from './AnalysisPanel';
 import { DeckIoModal } from './DeckIoModal';
 import { DeckPanel } from './DeckPanel';
 import { ImprovementModal } from './ImprovementModal';
+import { Logo } from './Logo';
 import { PlaybookModal } from './PlaybookModal';
 import { PrintingPicker } from './PrintingPicker';
 import { SearchPanel } from './SearchPanel';
@@ -298,7 +299,7 @@ export function Builder() {
     <div className="flex h-dvh flex-col">
       <header className="flex items-center justify-between border-b border-neutral-800 px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <span className="text-base">⚒</span>
+          <Logo className="h-5 w-5 rounded-[5px]" />
           <h1 className="text-sm font-semibold text-neutral-100">
             Deck<span className="text-emerald-400">Forge</span>{' '}
             <span className="font-normal text-neutral-500">· deck builder</span>
