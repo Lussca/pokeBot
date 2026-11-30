@@ -2,8 +2,9 @@ node_modules/
 .cache/
 .next/
 out/
-data/*.db
-data/*.db-*
+*.db
+*.db-shm
+*.db-wal
 dist/
 *.tsbuildinfo
 *.log

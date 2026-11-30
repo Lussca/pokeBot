@@ -11,7 +11,8 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
 
 - Ingestão da TCGdex v2: legalidade, marca de regulação, textos, ataques/habilidades e
   preços (Cardmarket em EUR, TCGplayer em USD).
-- 5.397 cartas do TCG (Pocket excluído), 3.437 Standard, 15.328 linhas de preço.
+- 21.432 cartas do TCG (Pocket excluído, todos os sets), 3.707 Standard,
+  43.356 linhas de preço, 14.189 nomes em pt-BR.
 - SQLite local via `node:sqlite` (sem dependência nativa).
 - Detecção de papéis de carta por heurística de texto.
 
@@ -74,7 +75,7 @@ Requisitos: Node.js 24+ (executa TypeScript nativamente).
 
 ```bash
 npm install
-npm run ingest      # pare o `npm run dev` antes: o SQLite fica aberto pelo servidor
+npm run ingest      # ~21 mil cartas, todos os sets e nomes PT (~30 min)
 npm run meta        # baixa o meta do Limitless (via relay) — ~2 min
 npm run dev         # http://localhost:3000
 ```
@@ -94,7 +95,7 @@ Variáveis de ambiente:
 
 | Variável | Padrão | Descrição |
 |---|---|---|
-| `INGEST_SINCE` | `2023-01-01` | Início da janela de sets |
+| `INGEST_SINCE` | `1990-01-01` | Início da janela de sets (todos por padrão) |
 | `POKEBOT_DB` | `packages/cards/data/pokebot.db` | Caminho do SQLite |
 | `POKEBOT_CACHE` | `packages/cards/.cache` | Cache HTTP em disco |
 | `TCGDEX_CONCURRENCY` | `12` | Requisições paralelas |

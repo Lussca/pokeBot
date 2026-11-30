@@ -6,7 +6,7 @@ import { detectRoles } from './roles.ts';
 import { openDb, replaceCards, type IngestRow } from './db.ts';
 import { computeStandard } from './standard.ts';
 
-const SINCE = process.env.INGEST_SINCE ?? '2023-01-01';
+const SINCE = process.env.INGEST_SINCE ?? '1990-01-01';
 const DB_FILE =
   process.env.POKEBOT_DB ?? fileURLToPath(new URL('../data/pokebot.db', import.meta.url));
 
