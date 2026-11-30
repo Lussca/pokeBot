@@ -3,11 +3,12 @@
  * sets recém-lançados. Critérios, em ordem:
  *
  *  1. `legal.standard` da fonte (quando já atualizado);
- *  2. set majoritariamente legal — se ≥80% das cartas do set já estão marcadas como
- *     Standard, o set inteiro é legal (corrige erros pontuais de marca, ex.: Judge DRI);
- *  3. marca de regulação ativa (as marcas que hoje dominam o formato);
- *  4. data de lançamento — apenas para **expansões principais** sem marca (ou com
+ *  2. marca de regulação ativa (as marcas que hoje dominam o formato);
+ *  3. data de lançamento — apenas para **expansões principais** sem marca (ou com
  *     marca mais nova que todas as ativas). Ex.: `me06` (Delta Reign).
+ *
+ * A marca manda: um set legal pode conter reprint com marca antiga
+ * (ex.: Judge em Destined Rivals é G e **não** é Standard).
  *
  * Energia básica é sempre legal.
  */
@@ -94,26 +95,12 @@ export function computeStandard(cards: readonly StandardInput[]): StandardComput
     .sort();
   const cutoff = cutoffCandidates[0] ?? null;
 
-  const legalSets = new Set(
-    [...setStats.entries()]
-      .filter(
-        ([, stats]) =>
-          stats.marked >= MIN_SET_SAMPLE && stats.standard / stats.total >= SET_LEGAL_RATIO,
-      )
-      .map(([setId]) => setId),
-  );
-
   const activeSet = new Set(activeMarks);
   let inferred = 0;
 
   const standard = cards.map((card) => {
     if (card.standard) return true;
     if (card.isBasicEnergy) {
-      inferred += 1;
-      return true;
-    }
-
-    if (card.setId && legalSets.has(card.setId)) {
       inferred += 1;
       return true;
     }

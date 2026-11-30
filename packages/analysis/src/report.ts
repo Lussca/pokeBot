@@ -213,7 +213,13 @@ export function buildDeckReport(
     if (!entry.card || entry.card.standard) continue;
     const key = normalizeCardName(entry.card.name);
     if (seenSuggestion.has(key)) continue;
-    const alternatives = store.byName(entry.card.name).filter((card) => card.standard);
+    const alternatives = store
+      .byName(entry.card.name)
+      .filter((card) => card.standard)
+      .sort(
+        (a, b) =>
+          (b.regulationMark?.charCodeAt(0) ?? 0) - (a.regulationMark?.charCodeAt(0) ?? 0),
+      );
     if (alternatives.length === 0) continue;
     seenSuggestion.add(key);
     const target = alternatives[0];

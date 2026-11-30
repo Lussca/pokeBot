@@ -148,7 +148,11 @@ export function validateDeck(
         code: 'not-standard',
         level: 'error',
         message: 'Cartas fora do formato Standard.',
-        cards: illegal.map((entry) => entry.card?.name ?? entry.name),
+        cards: illegal.map((entry) => {
+          if (!entry.card) return entry.name;
+          const printing = [entry.card.setCode, entry.card.localId].filter(Boolean).join(' ');
+          return printing ? `${entry.card.name} (${printing})` : entry.card.name;
+        }),
       });
     }
   }

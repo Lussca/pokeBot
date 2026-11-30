@@ -11,7 +11,7 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
 
 - Ingestão da TCGdex v2: legalidade, marca de regulação, textos, ataques/habilidades e
   preços (Cardmarket em EUR, TCGplayer em USD).
-- 5.397 cartas do TCG (Pocket excluído), 3.486 Standard, 15.328 linhas de preço.
+- 5.397 cartas do TCG (Pocket excluído), 3.437 Standard, 15.328 linhas de preço.
 - SQLite local via `node:sqlite` (sem dependência nativa).
 - Detecção de papéis de carta por heurística de texto.
 
@@ -49,7 +49,7 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 55 testes
+npm test            # 54 testes
 npm run typecheck
 npm run build
 ```
@@ -99,13 +99,14 @@ TypeScript roda direto no Node 24 nos pacotes; o app Next compila com SWC/Turbop
 
 - Sets do **Pokémon TCG Pocket** (`serie.id = tcgp`) são descartados na ingestão.
 - **Legalidade inferida**: a TCGdex demora a marcar sets recém-lançados. A legalidade
-  Standard é derivada por quatro critérios: flag da fonte; **set majoritariamente legal**
-  (≥80% das cartas já marcadas — corrige erros pontuais de marca, ex.: Judge DRI);
-  marca de regulação ativa (hoje H/I/J); e data de lançamento para expansões principais
-  sem marca (ex.: Delta Reign `me06`, 06/11/2026). O relatório avisa quando a legalidade
-  foi inferida. Sets promocionais/coleções não entram pela regra de data.
-- Cartas fora do formato cujo nome tem outra impressão legal recebem sugestão de troca
-  (ex.: `Judge SVI 176 → usar DRI 167`).
+  Standard é derivada por três critérios: flag da fonte; marca de regulação ativa
+  (hoje H/I/J); e data de lançamento para expansões principais **sem marca**
+  (ex.: Delta Reign `me06`, 06/11/2026). O relatório avisa quando a legalidade foi
+  inferida. Sets promocionais/coleções não entram pela regra de data.
+- **A marca manda**: um set legal pode conter reprint com marca antiga. Ex.: o `Judge`
+  de Destined Rivals (`DRI 167/222`) tem marca G e não é Standard, embora o set seja.
+- Cartas fora do formato cujo nome tem outra impressão legal recebem sugestão de troca,
+  priorizando a marca mais recente (ex.: `Judge SVI 176 → usar POR 076`).
 - ACE SPEC e Radiant são detectados pela `rarity` (`ACE SPEC Rare`, `Radiant Rare`),
   agregando por nome — reprints herdam a regra.
 - Preço do deck usa a **variante mais barata por fonte** (EUR e USD separados).
