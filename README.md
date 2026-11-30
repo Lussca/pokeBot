@@ -33,7 +33,16 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
 - Análise em tempo real (debounce de 300 ms) com painel de consistência e preço.
 - Import/export no formato do PTCGL e persistência em `localStorage`.
 
-Próximo: Fase 3 (meta via Limitless) ou Fase 4 (copiloto DeepSeek).
+**Fase 4 — copiloto (DeepSeek)** (concluída)
+
+- Botão **Playbook** (habilitado com 60 cartas) gera: gameplan, sequência de turnos,
+  mulligan, mapa de prêmios, combos, cartas-chave e erros comuns.
+- Prompt *grounded*: as 60 cartas com textos reais + estatísticas do relatório.
+  Cartas inventadas pela IA são descartadas (`keyCards` validado contra o deck).
+- JSON mode + validação + cache por hash do deck (12h).
+- Sem chave configurada, a UI explica exatamente como configurar.
+
+Próximo: Fase 3 (meta via Limitless) e Fase 5 (overlay, depende do PC de jogo).
 
 ## Como rodar
 
@@ -51,7 +60,7 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 56 testes
+npm test            # 59 testes
 npm run typecheck
 npm run build
 ```
@@ -65,14 +74,20 @@ Variáveis de ambiente:
 | `POKEBOT_CACHE` | `packages/cards/.cache` | Cache HTTP em disco |
 | `TCGDEX_CONCURRENCY` | `12` | Requisições paralelas |
 | `TCGDEX_BASE` | `https://api.tcgdex.net/v2/en` | Base da API (permite trocar idioma) |
+| `DEEPSEEK_API_KEY` | — | Chave da DeepSeek (obrigatória para o playbook) |
+| `DEEPSEEK_MODEL` | `deepseek-chat` | Modelo do copiloto |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | Endpoint compatível com OpenAI |
+
+Copiloto: copie `apps/web/.env.example` para `apps/web/.env.local` e preencha
+`DEEPSEEK_API_KEY` (https://platform.deepseek.com → API keys). Reinicie o servidor.
 
 ## Estrutura
 
 ```
 apps/
 └─ web/         builder (Next 16, App Router)
-   ├─ app/       page, layout, api/cards, api/analyze, api/printings
-   ├─ components  SearchPanel, DeckPanel, AnalysisPanel, DeckIoModal, PrintingPicker, Builder
+   ├─ app/       page, layout, api/cards, api/analyze, api/printings, api/coach
+   ├─ components  SearchPanel, DeckPanel, AnalysisPanel, DeckIoModal, PrintingPicker, PlaybookModal, Builder
    └─ lib/        db (SQLite), client (fetch), export (PTCGL), types
 
 packages/
@@ -80,8 +95,10 @@ packages/
 │  └─ src/      types · tcgdex · normalize · roles · db · ingest · stats
 ├─ rules/       regras puras (sem DB/UI)
 │  └─ src/      decklist (parser) · legality · probability
-└─ analysis/    lista -> DeckReport
-   └─ src/      store · resolve · report · format · cli
+├─ analysis/    lista -> DeckReport
+│  └─ src/      store · resolve · report · format · cli
+└─ ai/          copiloto DeepSeek
+   └─ src/      prompt (grounding) · deepseek (JSON mode) · cache
 ```
 
 ## Decisões de implementação

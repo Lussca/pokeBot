@@ -1,4 +1,4 @@
-import type { AnalyzeResponse, DeckEntryInput, Printing, SearchResponse } from './types';
+import type { AnalyzeResponse, CoachResponse, DeckEntryInput, Printing, SearchResponse } from './types';
 
 export async function searchCardsApi(
   params: Record<string, string | number | undefined>,
@@ -35,4 +35,43 @@ export async function fetchPrintingsApi(
   if (!response.ok) throw new Error(`Impressões falharam (${response.status})`);
   const data = (await response.json()) as { items: Printing[] };
   return data.items;
+}
+
+export class CoachError extends Error {
+  readonly code: string;
+  constructor(message: string, code: string) {
+    super(message);
+    this.name = 'CoachError';
+    this.code = code;
+  }
+}
+
+export async function coachApi(
+  entries: DeckEntryInput[],
+  signal?: AbortSignal,
+): Promise<CoachResponse> {
+  const response = await fetch('/api/coach', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ entries }),
+    signal,
+  });
+
+  const data = (await response.json().catch(() => ({}))) as Partial<CoachResponse> & {
+    error?: string;
+    message?: string;
+  };
+
+  if (!response.ok || !data.playbook) {
+    throw new CoachError(
+      data.message ?? 'Não foi possível gerar o playbook.',
+      data.error ?? 'unknown',
+    );
+  }
+
+  return {
+    playbook: data.playbook,
+    cached: Boolean(data.cached),
+    usage: data.usage,
+  };
 }

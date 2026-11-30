@@ -95,3 +95,19 @@ export interface AnalyzeResponse {
   entries: ResolvedCardView[];
   report: ReportView;
 }
+
+export interface Playbook {
+  gameplan: string;
+  turns: Array<{ turn: number; goal: string }>;
+  mulligan: string;
+  prizeMap: string[];
+  combos: Array<{ name: string; steps: string[] }>;
+  commonMistakes: string[];
+  keyCards: Array<{ name: string; why: string }>;
+}
+
+export interface CoachResponse {
+  playbook: Playbook;
+  cached: boolean;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+}

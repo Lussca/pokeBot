@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnalysisPanel } from './AnalysisPanel';
 import { DeckIoModal } from './DeckIoModal';
 import { DeckPanel } from './DeckPanel';
+import { PlaybookModal } from './PlaybookModal';
 import { PrintingPicker } from './PrintingPicker';
 import { SearchPanel } from './SearchPanel';
 import { analyzeApi } from '@/lib/client';
@@ -32,6 +33,7 @@ export function Builder() {
     name: string | null;
     entryIndex: number | null;
   }>({ open: false, name: null, entryIndex: null });
+  const [playbookOpen, setPlaybookOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -275,6 +277,15 @@ export function Builder() {
           </h1>
         </div>
         <div className="flex items-center gap-3 text-[11px]">
+          <button
+            type="button"
+            onClick={() => setPlaybookOpen(true)}
+            disabled={total !== 60}
+            title={total === 60 ? 'Gerar playbook com IA' : 'Complete as 60 cartas'}
+            className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 font-semibold text-emerald-300 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:border-neutral-800 disabled:bg-transparent disabled:text-neutral-600"
+          >
+            Playbook
+          </button>
           <span
             className={
               total === 60 ? 'font-semibold text-emerald-400' : 'font-semibold text-amber-400'
@@ -326,6 +337,12 @@ export function Builder() {
         }
         onClose={() => setPicker((current) => ({ ...current, open: false }))}
         onSelect={applyPrinting}
+      />
+
+      <PlaybookModal
+        open={playbookOpen}
+        entries={entries}
+        onClose={() => setPlaybookOpen(false)}
       />
     </div>
   );

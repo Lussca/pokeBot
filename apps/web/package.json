@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@pokebot/ai": "*",
     "@pokebot/analysis": "*",
     "@pokebot/rules": "*",
     "next": "16.4.6",
