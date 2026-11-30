@@ -93,6 +93,26 @@ test('expansão principal antiga sem marca continua fora', () => {
   assert.equal(result.standard[100], false);
 });
 
+test('set majoritariamente legal corrige marca isolada errada (Judge DRI)', () => {
+  const cards = [
+    ...bulk(236, { regulationMark: 'I', standard: true, setId: 'sv10' }),
+    ...bulk(6, { regulationMark: 'H', standard: true, setId: 'sv10' }),
+    ...bulk(2, { regulationMark: 'G', standard: false, setId: 'sv10' }),
+  ];
+  const result = computeStandard(cards);
+  assert.equal(result.standard[242], true);
+  assert.equal(result.standard[243], true);
+});
+
+test('set majoritariamente fora do formato não é promovido', () => {
+  const cards = [
+    ...bulk(100, { regulationMark: 'I', standard: true, setId: 'sv10' }),
+    ...bulk(100, { regulationMark: 'G', standard: false, setId: 'sv01', releaseDate: '2023-03-31' }),
+  ];
+  const result = computeStandard(cards);
+  assert.equal(result.standard[150], false);
+});
+
 test('energia básica é sempre legal, mesmo antiga', () => {
   const cards = [
     ...bulk(100, { regulationMark: 'H', standard: true, setId: 'sv08' }),

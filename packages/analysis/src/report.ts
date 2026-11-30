@@ -29,6 +29,13 @@ export interface DeckReport {
     usd: { total: number; missing: string[] };
     top: Array<{ name: string; currency: string; unit: number; qty: number }>;
   };
+  suggestions: Array<{
+    name: string;
+    fromSet: string | null;
+    fromId: string | null;
+    toSet: string | null;
+    toId: string | null;
+  }>;
   warnings: string[];
 }
 
@@ -199,6 +206,27 @@ export function buildDeckReport(
     );
   }
 
+  // Para cartas fora do formato, procura uma impressão legal do mesmo nome.
+  const suggestions: DeckReport['suggestions'] = [];
+  const seenSuggestion = new Set<string>();
+  for (const entry of entries) {
+    if (!entry.card || entry.card.standard) continue;
+    const key = normalizeCardName(entry.card.name);
+    if (seenSuggestion.has(key)) continue;
+    const alternatives = store.byName(entry.card.name).filter((card) => card.standard);
+    if (alternatives.length === 0) continue;
+    seenSuggestion.add(key);
+    const target = alternatives[0];
+    if (!target) continue;
+    suggestions.push({
+      name: entry.card.name,
+      fromSet: entry.card.setCode ?? null,
+      fromId: entry.card.localId ?? null,
+      toSet: target.setCode,
+      toId: target.localId,
+    });
+  }
+
   return {
     format: 'standard',
     counts,
@@ -214,6 +242,7 @@ export function buildDeckReport(
     roles: { counts: roleCounts, gaps: describeGaps(roleCounts, energy) },
     evolution: buildEvolution(entries),
     price,
+    suggestions,
     warnings: allWarnings,
   };
 }

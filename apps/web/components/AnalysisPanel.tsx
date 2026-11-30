@@ -96,6 +96,16 @@ export function AnalysisPanel({ analysis, busy }: AnalysisPanelProps) {
             ))}
           </ul>
         )}
+        {report.suggestions.length > 0 && (
+          <ul className="mt-1 space-y-0.5">
+            {report.suggestions.map((suggestion) => (
+              <li key={suggestion.name} className="text-[11px] text-emerald-400">
+                ↻ {suggestion.name} {suggestion.fromSet} {suggestion.fromId} → usar{' '}
+                {suggestion.toSet} {suggestion.toId}
+              </li>
+            ))}
+          </ul>
+        )}
       </Section>
 
       <Section title="Consistência">

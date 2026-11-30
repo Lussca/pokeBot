@@ -30,6 +30,8 @@ export interface CardInfo {
   standard: boolean;
   standardInferred?: boolean;
   regulationMark: string | null;
+  setCode?: string | null;
+  localId?: string | null;
 }
 
 export interface ResolvedEntry extends DeckEntry {
