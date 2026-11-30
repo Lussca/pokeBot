@@ -105,6 +105,8 @@ Regras obrigatórias:
 - Não reduza o total de energia do deck.
 - Prefira reduzir cópias redundantes (4x de algo que o meta usa menos) a mexer em funções
   únicas do deck.
+- As PREFERÊNCIAS DO JOGADOR têm prioridade sobre as sugestões do meta, desde que não
+  violem as regras do jogo (ACE SPEC, legalidade, alvos de busca, funções mínimas).
 - Priorize o que o arquétipo de referência usa e falta na lista.
 - Explique cada troca em 1 frase, citando o motivo (consistência, energia, matchup...).
 - Responda APENAS com um objeto JSON válido, sem markdown.
@@ -172,6 +174,9 @@ ${pool
   .slice(0, 600)
   .map((card) => card.name)
   .join(', ')}
+
+PREFERÊNCIAS DO JOGADOR (respeite, se não violar as regras do jogo)
+${input.instructions.trim() || '—'}
 
 Proponha de 2 a 6 trocas que deixem o deck mais competitivo. Gere o JSON.`;
 

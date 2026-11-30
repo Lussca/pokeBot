@@ -16,7 +16,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request): Promise<NextResponse> {
-  let body: { text?: string; entries?: DeckEntryInput[]; refresh?: boolean };
+  let body: { text?: string; entries?: DeckEntryInput[]; refresh?: boolean; instructions?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -48,6 +48,8 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const match = matchArchetype(entries, snapshot.archetypes);
   const cardStore = getStore();
+  const instructions =
+    typeof body.instructions === 'string' ? body.instructions.trim().slice(0, 600) : '';
 
   const neededEnergyTypes = new Set<string>();
   for (const entry of entries) {
@@ -124,6 +126,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       : null,
     pool,
     neededEnergyTypes: [...neededEnergyTypes],
+    instructions,
   };
 
   const hash = createHash('sha256')
@@ -131,6 +134,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     .update(snapshot.capturedAt ?? '')
     .update('|')
     .update(String(match?.archetype.id ?? 'none'))
+    .update('|')
+    .update(instructions)
     .update('|')
     .update(input.cards.map((card) => `${card.qty}x ${card.name}`).sort().join('|'))
     .digest('hex')

@@ -64,6 +64,8 @@ export interface ImprovementInput {
   pool: Array<{ name: string; roles: string[]; isAceSpec: boolean }>;
   /** Tipos de energia exigidos pelos ataques das cartas do deck (ex.: Fire, Lightning). */
   neededEnergyTypes: string[];
+  /** Preferências do jogador (texto livre) que a IA deve respeitar. */
+  instructions: string;
 }
 
 export interface ImprovementSwap {

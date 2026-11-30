@@ -91,13 +91,17 @@ export async function coachApi(
 
 export async function improveApi(
   entries: DeckEntryInput[],
-  options: { refresh?: boolean } = {},
+  options: { refresh?: boolean; instructions?: string } = {},
   signal?: AbortSignal,
 ): Promise<ImproveResponse> {
   const response = await fetch('/api/improve', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ entries, refresh: Boolean(options.refresh) }),
+    body: JSON.stringify({
+      entries,
+      refresh: Boolean(options.refresh),
+      instructions: options.instructions ?? '',
+    }),
     signal,
   });
 

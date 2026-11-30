@@ -6,6 +6,7 @@ import type { ImprovementInput } from './types.ts';
 
 const input: ImprovementInput = {
   neededEnergyTypes: [],
+  instructions: 'Não troque cartas de disruption e mantenha as energias.',
   cards: [
     {
       name: 'Dragapult ex',
@@ -97,6 +98,8 @@ test('prompt inclui HP, ACE SPEC, energia exigida e as regras', () => {
   assert.match(system, /1 ACE SPEC/);
   assert.match(system, /70 HP/);
   assert.match(system, /Rule Box/);
+  assert.match(system, /PREFERÊNCIAS DO JOGADOR/);
+  assert.match(user, /Não troque cartas de disruption/);
 });
 
 test('troca de energia sem tipo exigido é aceita', () => {

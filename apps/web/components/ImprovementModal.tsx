@@ -15,6 +15,8 @@ function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
+const STORAGE_KEY = 'deckforge.improve.instructions';
+
 function toText(data: ImproveResponse): string {
   const lines: string[] = ['AJUSTES PARA O META'];
 
@@ -62,7 +64,12 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export function ImprovementModal({ open, entries, onClose, onApply }: ImprovementModalProps) {
   const refreshRef = useRef(false);
-  const [nonce, setNonce] = useState(0);
+  const [request, setRequest] = useState<{ instructions: string; id: number }>({
+    instructions: '',
+    id: 0,
+  });
+  const [instructions, setInstructions] = useState('');
+  const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<ImproveResponse | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
@@ -70,7 +77,18 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
   const [selected, setSelected] = useState<Set<number>>(new Set());
 
   useEffect(() => {
-    if (!open) return;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY) ?? '';
+      setInstructions(saved);
+      setRequest({ instructions: saved, id: 0 });
+    } catch {
+      // storage indisponível
+    }
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!open || !ready) return;
     const controller = new AbortController();
     const refresh = refreshRef.current;
     refreshRef.current = false;
@@ -80,7 +98,7 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
     setData(null);
     setCopied(false);
 
-    improveApi(entries, { refresh }, controller.signal)
+    improveApi(entries, { refresh, instructions: request.instructions }, controller.signal)
       .then((result) => {
         setData(result);
         setSelected(new Set(result.plan.swaps.map((_, index) => index)));
@@ -97,13 +115,23 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
       });
 
     return () => controller.abort();
-  }, [open, entries, nonce]);
+  }, [open, entries, request, ready]);
 
   if (!open) return null;
 
   function regenerate(): void {
     refreshRef.current = true;
-    setNonce((current) => current + 1);
+    setRequest((current) => ({ ...current, id: current.id + 1 }));
+  }
+
+  function applyInstructions(): void {
+    const value = instructions.trim().slice(0, 600);
+    try {
+      localStorage.setItem(STORAGE_KEY, value);
+    } catch {
+      // storage indisponível
+    }
+    setRequest((current) => ({ instructions: value, id: current.id + 1 }));
   }
 
   function toggleSwap(index: number): void {
@@ -195,6 +223,38 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
               aria-label="Fechar"
             >
               ✕
+            </button>
+          </div>
+        </div>
+
+        <div className="border-b border-neutral-800 px-4 py-3">
+          <label
+            htmlFor="improve-instructions"
+            className="flex items-center justify-between text-[11px] text-neutral-400"
+          >
+            <span>Instruções para a IA (opcional)</span>
+            <span className="text-neutral-600">{instructions.length}/600</span>
+          </label>
+          <textarea
+            id="improve-instructions"
+            value={instructions}
+            onChange={(event) => setInstructions(event.target.value.slice(0, 600))}
+            rows={2}
+            disabled={loading}
+            placeholder="Ex.: não troque Judge; priorize velocidade; mantenha as 12 energias."
+            className="mt-1 w-full resize-none rounded-lg border border-neutral-700 bg-neutral-950 p-2 text-xs text-neutral-200 outline-none transition focus:border-emerald-500 disabled:opacity-50"
+          />
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <span className="text-[10px] text-neutral-600">
+              Fica salvo e é aplicado quando você gerar.
+            </span>
+            <button
+              type="button"
+              onClick={applyInstructions}
+              disabled={loading}
+              className="shrink-0 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20 disabled:opacity-40"
+            >
+              Gerar com instruções
             </button>
           </div>
         </div>
