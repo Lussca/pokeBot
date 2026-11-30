@@ -1,0 +1,25 @@
+Pokémon: 16
+4 Dreepy TWM 128
+3 Drakloak TWM 129
+3 Dragapult ex TWM 130
+2 Duskull SFA 018
+2 Dusclops SFA 019
+2 Dusknoir SFA 020
+
+Trainer: 32
+4 Buddy-Buddy Poffin TEF 144
+4 Rare Candy MEG 125
+4 Ultra Ball MEG 131
+4 Night Stretcher SFA 061
+4 Carmine TWM 145
+3 Crispin PRE 105
+3 Dawn PFL 087
+2 Boss's Orders MEG 114
+2 Switch MEG 130
+2 Air Balloon MEG 166
+
+Energy: 12
+6 Fire Energy SVE 010
+6 Psychic Energy SVE 013
+
+Total Cards: 60

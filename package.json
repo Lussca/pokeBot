@@ -1,0 +1,22 @@
+{
+  "name": "pokebot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Análise de listas, montagem de deck e copiloto para Pokémon TCG (Standard)",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "ingest": "npm run ingest -w @pokebot/cards",
+    "stats": "npm run stats -w @pokebot/cards",
+    "deck": "npm run deck -w @pokebot/analysis --",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
