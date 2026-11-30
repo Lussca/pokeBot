@@ -138,6 +138,9 @@ export interface ImprovementPlan {
     out: { name: string; qty: number };
     in: { name: string; qty: number };
     why: string;
+    /** Texto oficial da carta que entra (para conferência). */
+    inText?: string;
+    inRoles?: string[];
   }>;
   notes: string[];
 }

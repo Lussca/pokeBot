@@ -59,6 +59,8 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
   (evita techs aleatórias de outros arquétipos), com regenerar, copiar e aplicar.
 - **Instruções do jogador**: campo de texto no modal (ex.: "não troque Judge") que a IA
   deve respeitar; fica salvo no navegador e entra no cache por deck + instruções.
+- Cada troca mostra o **texto oficial** da carta que entra e a função detectada, para
+  conferência (a IA já alucinou efeitos; isso deixa a checagem na sua mão).
 - **Guarda de papéis**: nenhuma troca pode derrubar `disruption`, `gust`, `switch` ou
   `recovery` abaixo de 2 cópias; as trocas bloqueadas são informadas nas observações.
 - **Regras duras**: no máximo **1 ACE SPEC** e **4 cópias por nome** (energia básica
@@ -89,7 +91,7 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 96 testes
+npm test            # 97 testes
 npm run typecheck
 npm run build
 ```

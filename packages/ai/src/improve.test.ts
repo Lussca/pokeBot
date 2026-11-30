@@ -442,6 +442,20 @@ test('marca carta sem texto e informa o estágio do Pokémon', () => {
   assert.match(messages[0]?.content ?? '', /Básico não possui linha de evolução/);
 });
 
+test('envia o texto completo da carta (até 400 caracteres)', () => {
+  const longText =
+    'Choose 1: Switch your Active Pokémon with 1 of your Benched Pokémon. ' + 'x'.repeat(250);
+  const withLong: ImprovementInput = {
+    ...input,
+    cards: [
+      { name: 'Kieran', qty: 1, category: 'trainer', text: longText, roles: ['switch'] },
+    ],
+  };
+  const user = buildImprovementMessages(withLong)[1]?.content ?? '';
+  assert.ok(user.includes(longText.slice(0, 400)));
+  assert.ok(user.includes('Switch your Active Pokémon'));
+});
+
 test('rejeita plano sem resumo', () => {
   assert.throws(() => normalizeImprovement({ swaps: [] }, input), /resumo/);
 });

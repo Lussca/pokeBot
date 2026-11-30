@@ -6,6 +6,7 @@ Você escreve playbooks curtos e práticos para jogadores humanos, em português
 Regras obrigatórias:
 - Use SOMENTE as cartas listadas. Nunca invente cartas, ataques, habilidades ou números.
 - Nunca descreva o efeito de uma carta cujo texto não esteja fornecido.
+- Não atribua funções que a carta não tem: use apenas o texto e os papéis entre chaves.
 - Um Pokémon Básico não possui linha de evolução: não sugira mexer em "linha de evolução"
   de Básicos.
 - Não invente probabilidades: use apenas as estatísticas fornecidas.
@@ -52,7 +53,7 @@ export function buildMessages(input: CoachInput): Array<{ role: 'system' | 'user
 
   const cardLines = cards
     .map((card) => {
-      const clean = card.text.replace(/\s+/g, ' ').trim().slice(0, 320);
+      const clean = card.text.replace(/\s+/g, ' ').trim().slice(0, 400);
       const stage = card.stage ? ` · ${card.stage}` : '';
       const flags = [card.isAceSpec ? 'ACE SPEC' : '', card.isTera ? 'Tera' : '']
         .filter(Boolean)
@@ -120,6 +121,7 @@ Regras obrigatórias:
 - As PREFERÊNCIAS DO JOGADOR têm prioridade sobre as sugestões do meta, desde que não
   violem as regras do jogo (ACE SPEC, legalidade, alvos de busca, funções mínimas).
 - Nunca descreva o efeito de uma carta cujo texto não esteja fornecido.
+- Não atribua funções que a carta não tem: use apenas o texto e os papéis entre chaves.
 - Um Pokémon Básico não possui linha de evolução: não sugira mexer em "linha de evolução"
   de Básicos.
 - Priorize o que o arquétipo de referência usa e falta na lista.
@@ -147,7 +149,7 @@ export function buildImprovementMessages(
 
   const cardLines = cards
     .map((card) => {
-      const clean = card.text.replace(/\s+/g, ' ').trim().slice(0, 220);
+      const clean = card.text.replace(/\s+/g, ' ').trim().slice(0, 400);
       const roles = card.roles && card.roles.length > 0 ? ` {${card.roles.join(', ')}}` : '';
       const stage = card.stage ? ` · ${card.stage}` : '';
       const stats = [

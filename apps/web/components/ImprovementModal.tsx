@@ -371,6 +371,22 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
                                     {swap.why}
                                   </p>
                                 )}
+                                {(swap.inText || (swap.inRoles && swap.inRoles.length > 0)) && (
+                                  <div className="mt-1 border-t border-neutral-800 pt-1">
+                                    {swap.inRoles && swap.inRoles.length > 0 && (
+                                      <p className="text-[10px] text-neutral-600">
+                                        Função: {swap.inRoles.join(', ')}
+                                      </p>
+                                    )}
+                                    {swap.inText && (
+                                      <p className="text-[10px] leading-relaxed text-neutral-600">
+                                        <span className="text-neutral-500">Texto oficial:</span>{' '}
+                                        {swap.inText.trim().slice(0, 240)}
+                                        {swap.inText.length > 240 ? '…' : ''}
+                                      </p>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             </label>
                           </li>

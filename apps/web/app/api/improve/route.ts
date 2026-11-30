@@ -144,10 +144,22 @@ export async function POST(request: Request): Promise<NextResponse> {
     .digest('hex')
     .slice(0, 20);
 
-  const cached = body.refresh ? null : getCached<ImprovementPlan>(hash);
-  if (cached) {
+  const enrichPlan = (plan: ImprovementPlan): ImprovementPlan => ({
+    ...plan,
+    swaps: plan.swaps.map((swap) => {
+      const records = cardStore.byName(swap.in.name);
+      const record = records.find((candidate) => candidate.standard) ?? records[0];
+      return {
+        ...swap,
+        inText: record?.text ?? '',
+        inRoles: record ? cardStore.rolesOf(record.id) : [],
+      };
+    }),
+  });
+
+  const cached = body.refresh ? null : getCached<ImprovementPlan>(hash);  if (cached) {
     return NextResponse.json({
-      plan: cached,
+      plan: enrichPlan(cached),
       cached: true,
       archetype: match?.archetype ?? null,
       overlap: match?.overlap ?? 0,
@@ -170,7 +182,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     const { plan, usage } = await generateImprovement(input, { apiKey });
     setCached(hash, plan);
     return NextResponse.json({
-      plan,
+      plan: enrichPlan(plan),
       cached: false,
       usage,
       archetype: match?.archetype ?? null,
