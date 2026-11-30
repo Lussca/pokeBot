@@ -44,6 +44,7 @@ const RULES: Record<string, (deck: RequirementCard[]) => boolean> = {
     deck.some((card) => card.category === 'pokemon' && (card.hp ?? Number.POSITIVE_INFINITY) <= 90),
   'rare candy': (deck) =>
     deck.some((card) => card.stage === 'stage2') && deck.some(isBasic),
+  "rosa's encouragement": (deck) => deck.some((card) => card.stage === 'stage2'),
   'energy search': (deck) => deck.some((card) => card.category === 'energy'),
   'earthen vessel': (deck) => deck.some((card) => card.category === 'energy'),
 };

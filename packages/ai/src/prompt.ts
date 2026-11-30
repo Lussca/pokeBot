@@ -99,6 +99,7 @@ Regras obrigatórias:
 - O deck pode ter no máximo 1 ACE SPEC. Se já houver uma, não sugira outra.
 - Só sugira carta de busca se o deck tiver alvo válido: Buddy-Buddy Poffin exige Básico
   com até 70 HP; Nest Ball exige Básico; Rare Candy exige um Estágio 2 no deck.
+- Rosa's Encouragement só funciona se o deck tiver um Pokémon de Estágio 2.
 - Poké Pad só busca Pokémon SEM Rule Box — inútil num deck só de Pokémon ex/V.
 - Não remova energia básica de um tipo exigido pelos ataques do deck.
 - Não reduza o total de energia do deck.

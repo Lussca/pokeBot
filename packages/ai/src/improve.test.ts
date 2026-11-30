@@ -63,6 +63,7 @@ const input: ImprovementInput = {
     { name: 'Poké Pad', roles: ['search'], isAceSpec: false },
     { name: 'Night Stretcher', roles: ['recovery'], isAceSpec: false },
     { name: 'Buddy-Buddy Poffin', roles: ['search'], isAceSpec: false },
+    { name: "Rosa's Encouragement", roles: ['acceleration'], isAceSpec: false },
     { name: 'Prime Catcher', roles: ['gust'], isAceSpec: true },
     { name: 'Fire Energy', roles: [], isAceSpec: false },
   ],
@@ -197,8 +198,7 @@ test('troca de ACE SPEC por ACE SPEC é aceita', () => {
   assert.equal(plan.swaps.length, 1);
 });
 
-test('bloqueia Buddy-Buddy Poffin sem Básico de até 70 HP', () => {
-  const plan = normalizeImprovement(
+test('bloqueia Buddy-Buddy Poffin sem Básico de até 70 HP', () => {  const plan = normalizeImprovement(
     {
       summary: 'Busca.',
       diagnosis: [],
@@ -269,6 +269,59 @@ test('limita a quantidade ao número de cópias no deck', () => {
     input,
   );
   assert.equal(plan.swaps[0]?.out.qty, 3);
+});
+
+test('aceita Rosa\'s Encouragement quando há Estágio 2 no deck', () => {
+  const plan = normalizeImprovement(
+    {
+      summary: 'Aceleração.',
+      diagnosis: [],
+      swaps: [
+        {
+          out: { name: 'Fire Energy', qty: 1 },
+          in: { name: "Rosa's Encouragement", qty: 1 },
+          why: 'acelera',
+        },
+      ],
+      notes: [],
+    },
+    input,
+  );
+  assert.equal(plan.swaps.length, 1);
+});
+
+test('bloqueia Rosa\'s Encouragement sem Estágio 2 no deck', () => {
+  const noStage2: ImprovementInput = {
+    ...input,
+    cards: [
+      ...input.cards.filter((card) => card.name !== 'Dragapult ex'),
+      {
+        name: 'Mega Kangaskhan ex',
+        qty: 3,
+        category: 'pokemon',
+        text: 'Basic.',
+        roles: ['attacker'],
+        stage: 'basic',
+        hp: 250,
+      },
+    ],
+  };
+  const plan = normalizeImprovement(
+    {
+      summary: 'Aceleração.',
+      diagnosis: [],
+      swaps: [
+        {
+          out: { name: 'Fire Energy', qty: 1 },
+          in: { name: "Rosa's Encouragement", qty: 1 },
+          why: 'acelera',
+        },
+      ],
+      notes: [],
+    },
+    noStage2,
+  );
+  assert.equal(plan.swaps.length, 0);
 });
 
 test('rejeita plano sem resumo', () => {
