@@ -298,9 +298,10 @@ export function Builder() {
     <div className="flex h-dvh flex-col">
       <header className="flex items-center justify-between border-b border-neutral-800 px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <span className="text-base">⚡</span>
+          <span className="text-base">⚒</span>
           <h1 className="text-sm font-semibold text-neutral-100">
-            PokeBot <span className="font-normal text-neutral-500">· deck builder</span>
+            Deck<span className="text-emerald-400">Forge</span>{' '}
+            <span className="font-normal text-neutral-500">· deck builder</span>
           </h1>
         </div>
         <div className="flex items-center gap-3 text-[11px]">

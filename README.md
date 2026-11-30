@@ -1,4 +1,4 @@
-# PokeBot
+# DeckForge
 
 Ferramenta para jogador de Pokémon TCG (Standard): análise de lista, montagem de deck,
 explicação de jogadas e copiloto de decisões.
