@@ -53,6 +53,9 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
 - Prompt *grounded*: as 60 cartas com textos reais + estatísticas do relatório.
   Nomes inventados são descartados (`keyCards` e `searchTargets` validados contra o deck).
 - JSON mode + validação + cache por hash do deck **e do tom** (12h).
+- **Otimizar**: compara com o meta e propõe **trocas concretas** (sai X, entra Y) com
+  justificativa, validando nomes contra o deck e uma pool restrita ao meta atual.
+  Botões de regenerar e copiar.
 - **Resiliência**: parser tolera cerca markdown/texto ao redor e, se a resposta vier
   incompleta (truncada), refaz a chamada com o dobro de tokens antes de falhar.
 - Sem chave configurada, a UI explica exatamente como configurar.
@@ -76,7 +79,7 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 70 testes
+npm test            # 74 testes
 npm run typecheck
 npm run build
 ```
@@ -106,8 +109,8 @@ Copiloto: copie `apps/web/.env.example` para `apps/web/.env.local` e preencha
 ```
 apps/
 └─ web/         builder (Next 16, App Router)
-   ├─ app/       page, layout, api/cards, api/analyze, api/printings, api/coach
-   ├─ components  SearchPanel, DeckPanel, AnalysisPanel, DeckIoModal, PrintingPicker, PlaybookModal, Builder
+   ├─ app/       page, layout, api/cards, api/analyze, api/printings, api/coach, api/improve
+   ├─ components  SearchPanel, DeckPanel, AnalysisPanel, DeckIoModal, PrintingPicker, PlaybookModal, ImprovementModal, Builder
    └─ lib/        db (SQLite), client (fetch), export (PTCGL), types
 
 packages/

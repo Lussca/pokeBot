@@ -43,3 +43,34 @@ export interface PlaybookResult {
   playbook: Playbook;
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
 }
+
+export interface ImprovementInput {
+  cards: CoachCard[];
+  summary: CoachSummary;
+  meta: {
+    archetype: { name: string; share: number; overlap: number };
+    missing: Array<{ name: string; avgQty: number }>;
+    extra: Array<{ name: string; qty: number }>;
+    top: Array<{ name: string; share: number }>;
+  } | null;
+  /** Cartas que a IA pode sugerir (meta atual + deck). */
+  pool: string[];
+}
+
+export interface ImprovementSwap {
+  out: { name: string; qty: number };
+  in: { name: string; qty: number };
+  why: string;
+}
+
+export interface ImprovementPlan {
+  summary: string;
+  diagnosis: string[];
+  swaps: ImprovementSwap[];
+  notes: string[];
+}
+
+export interface ImprovementResult {
+  plan: ImprovementPlan;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+}

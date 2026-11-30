@@ -1,0 +1,149 @@
+import { createHash } from 'node:crypto';
+import { NextResponse } from 'next/server';
+import { matchArchetype } from '@pokebot/analysis';
+import {
+  DeepSeekError,
+  generateImprovement,
+  getCached,
+  setCached,
+} from '@pokebot/ai';
+import type { ImprovementInput, ImprovementPlan } from '@pokebot/ai';
+import { analyzeDeck, getStore } from '@/lib/deck';
+import { loadMeta } from '@/lib/meta';
+import type { DeckEntryInput } from '@/lib/types';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export async function POST(request: Request): Promise<NextResponse> {
+  let body: { text?: string; entries?: DeckEntryInput[]; refresh?: boolean };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ error: 'bad_request', message: 'JSON inválido.' }, { status: 400 });
+  }
+
+  const { entries, report } = analyzeDeck(body);
+
+  if (report.counts.total !== 60) {
+    return NextResponse.json(
+      {
+        error: 'incomplete_deck',
+        message: `O deck tem ${report.counts.total} cartas. Complete as 60 para otimizar.`,
+      },
+      { status: 422 },
+    );
+  }
+
+  const snapshot = loadMeta();
+  if (snapshot.archetypes.length === 0) {
+    return NextResponse.json(
+      {
+        error: 'meta_missing',
+        message: 'Meta não baixado. Rode `npm run meta` e tente de novo.',
+      },
+      { status: 409 },
+    );
+  }
+
+  const match = matchArchetype(entries, snapshot.archetypes);
+
+  const cardStore = getStore();
+  const deckNames = entries.map((entry) => entry.card?.name ?? entry.name);
+  const metaNames = snapshot.archetypes.flatMap((archetype) =>
+    archetype.cards.map((card) => card.name),
+  );
+  const pool = [...new Set([...metaNames, ...deckNames])].slice(0, 600);
+
+  const input: ImprovementInput = {
+    cards: entries.map((entry) => ({
+      name: entry.card?.name ?? entry.name,
+      qty: entry.qty,
+      category: entry.card?.category ?? 'trainer',
+      text: entry.card ? (cardStore.byId(entry.card.id)?.text ?? '') : '',
+    })),
+    summary: {
+      total: report.counts.total,
+      pokemon: report.counts.pokemon,
+      trainer: report.counts.trainer,
+      energy: report.counts.energy,
+      basics: report.consistency.basics,
+      pOpeningBasic: report.consistency.pOpeningBasic,
+      pEnergyTurn2: report.consistency.pEnergyTurn2,
+      roles: report.roles.counts,
+      gaps: report.roles.gaps,
+      evolution: report.evolution,
+    },
+    meta: match
+      ? {
+          archetype: {
+            name: match.archetype.name,
+            share: match.archetype.share,
+            overlap: match.overlap,
+          },
+          missing: match.missing,
+          extra: match.extra,
+          top: snapshot.archetypes
+            .slice(0, 5)
+            .map((archetype) => ({ name: archetype.name, share: archetype.share })),
+        }
+      : null,
+    pool,
+  };
+
+  const hash = createHash('sha256')
+    .update('improve|')
+    .update(snapshot.capturedAt ?? '')
+    .update('|')
+    .update(String(match?.archetype.id ?? 'none'))
+    .update('|')
+    .update(input.cards.map((card) => `${card.qty}x ${card.name}`).sort().join('|'))
+    .digest('hex')
+    .slice(0, 20);
+
+  const cached = body.refresh ? null : getCached<ImprovementPlan>(hash);
+  if (cached) {
+    return NextResponse.json({
+      plan: cached,
+      cached: true,
+      archetype: match?.archetype ?? null,
+      overlap: match?.overlap ?? 0,
+    });
+  }
+
+  const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
+  if (!apiKey) {
+    return NextResponse.json(
+      {
+        error: 'missing_key',
+        message:
+          'Chave da DeepSeek não configurada. Crie apps/web/.env.local com DEEPSEEK_API_KEY=... e reinicie o servidor.',
+      },
+      { status: 503 },
+    );
+  }
+
+  try {
+    const { plan, usage } = await generateImprovement(input, { apiKey });
+    setCached(hash, plan);
+    return NextResponse.json({
+      plan,
+      cached: false,
+      usage,
+      archetype: match?.archetype ?? null,
+      overlap: match?.overlap ?? 0,
+    });
+  } catch (error) {
+    if (error instanceof DeepSeekError) {
+      return NextResponse.json(
+        { error: 'ai_error', message: error.message },
+        { status: error.status },
+      );
+    }
+    console.error('Falha inesperada ao otimizar o deck', error);
+    return NextResponse.json(
+      { error: 'ai_error', message: 'Falha inesperada ao gerar os ajustes.' },
+      { status: 500 },
+    );
+  }
+}

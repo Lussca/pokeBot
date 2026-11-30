@@ -2,6 +2,7 @@ import type {
   AnalyzeResponse,
   CoachResponse,
   DeckEntryInput,
+  ImproveResponse,
   PlaybookTone,
   Printing,
   SearchResponse,
@@ -85,5 +86,38 @@ export async function coachApi(
     playbook: data.playbook,
     cached: Boolean(data.cached),
     usage: data.usage,
+  };
+}
+
+export async function improveApi(
+  entries: DeckEntryInput[],
+  options: { refresh?: boolean } = {},
+  signal?: AbortSignal,
+): Promise<ImproveResponse> {
+  const response = await fetch('/api/improve', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ entries, refresh: Boolean(options.refresh) }),
+    signal,
+  });
+
+  const data = (await response.json().catch(() => ({}))) as Partial<ImproveResponse> & {
+    error?: string;
+    message?: string;
+  };
+
+  if (!response.ok || !data.plan) {
+    throw new CoachError(
+      data.message ?? 'Não foi possível gerar os ajustes.',
+      data.error ?? 'unknown',
+    );
+  }
+
+  return {
+    plan: data.plan,
+    cached: Boolean(data.cached),
+    usage: data.usage,
+    archetype: data.archetype ?? null,
+    overlap: data.overlap ?? 0,
   };
 }

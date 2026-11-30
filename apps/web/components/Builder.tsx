@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnalysisPanel } from './AnalysisPanel';
 import { DeckIoModal } from './DeckIoModal';
 import { DeckPanel } from './DeckPanel';
+import { ImprovementModal } from './ImprovementModal';
 import { PlaybookModal } from './PlaybookModal';
 import { PrintingPicker } from './PrintingPicker';
 import { SearchPanel } from './SearchPanel';
@@ -34,6 +35,7 @@ export function Builder() {
     entryIndex: number | null;
   }>({ open: false, name: null, entryIndex: null });
   const [playbookOpen, setPlaybookOpen] = useState(false);
+  const [improveOpen, setImproveOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -279,6 +281,15 @@ export function Builder() {
         <div className="flex items-center gap-3 text-[11px]">
           <button
             type="button"
+            onClick={() => setImproveOpen(true)}
+            disabled={total !== 60}
+            title={total === 60 ? 'Comparar com o meta e sugerir trocas' : 'Complete as 60 cartas'}
+            className="rounded-md bg-emerald-500 px-2 py-1 font-semibold text-neutral-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-600"
+          >
+            Otimizar
+          </button>
+          <button
+            type="button"
             onClick={() => setPlaybookOpen(true)}
             disabled={total !== 60}
             title={total === 60 ? 'Gerar playbook com IA' : 'Complete as 60 cartas'}
@@ -343,6 +354,12 @@ export function Builder() {
         open={playbookOpen}
         entries={entries}
         onClose={() => setPlaybookOpen(false)}
+      />
+
+      <ImprovementModal
+        open={improveOpen}
+        entries={entries}
+        onClose={() => setImproveOpen(false)}
       />
     </div>
   );

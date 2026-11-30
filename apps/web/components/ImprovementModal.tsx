@@ -1,0 +1,284 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { CoachError, improveApi } from '@/lib/client';
+import type { DeckEntryInput, ImproveResponse } from '@/lib/types';
+
+interface ImprovementModalProps {
+  open: boolean;
+  entries: DeckEntryInput[];
+  onClose: () => void;
+}
+
+function pct(value: number): string {
+  return `${(value * 100).toFixed(1)}%`;
+}
+
+function toText(data: ImproveResponse): string {
+  const lines: string[] = ['AJUSTES PARA O META'];
+
+  if (data.archetype) {
+    lines.push(
+      `Referência: ${data.archetype.name} (${pct(data.archetype.share)} do meta, aderência ${pct(data.overlap)})`,
+    );
+  }
+  lines.push('', data.plan.summary, '');
+
+  if (data.plan.diagnosis.length > 0) {
+    lines.push('DIAGNÓSTICO');
+    for (const item of data.plan.diagnosis) lines.push(`- ${item}`);
+    lines.push('');
+  }
+
+  if (data.plan.swaps.length > 0) {
+    lines.push('TROCAS');
+    for (const swap of data.plan.swaps) {
+      lines.push(
+        `- sai ${swap.out.qty}x ${swap.out.name} → entra ${swap.in.qty}x ${swap.in.name}: ${swap.why}`,
+      );
+    }
+    lines.push('');
+  }
+
+  if (data.plan.notes.length > 0) {
+    lines.push('OBSERVAÇÕES');
+    for (const note of data.plan.notes) lines.push(`- ${note}`);
+  }
+
+  return lines.join('\n');
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="border-b border-neutral-800 px-4 py-3 last:border-b-0">
+      <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+export function ImprovementModal({ open, entries, onClose }: ImprovementModalProps) {
+  const refreshRef = useRef(false);
+  const [nonce, setNonce] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState<ImproveResponse | null>(null);
+  const [error, setError] = useState<{ code: string; message: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    const refresh = refreshRef.current;
+    refreshRef.current = false;
+
+    setLoading(true);
+    setError(null);
+    setData(null);
+    setCopied(false);
+
+    improveApi(entries, { refresh }, controller.signal)
+      .then((result) => {
+        setData(result);
+      })
+      .catch((caught: unknown) => {
+        if (controller.signal.aborted) return;
+        const code = caught instanceof CoachError ? caught.code : 'unknown';
+        const message =
+          caught instanceof Error ? caught.message : 'Não foi possível gerar os ajustes.';
+        setError({ code, message });
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [open, entries, nonce]);
+
+  if (!open) return null;
+
+  function regenerate(): void {
+    refreshRef.current = true;
+    setNonce((current) => current + 1);
+  }
+
+  async function copy(): Promise<void> {
+    if (!data) return;
+    try {
+      await navigator.clipboard.writeText(toText(data));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // clipboard bloqueado
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+      onClick={onClose}
+      role="presentation"
+    >
+      <div
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900 shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Ajustes para o meta"
+      >
+        <div className="flex items-start justify-between gap-2 border-b border-neutral-800 p-4">
+          <div>
+            <h2 className="text-sm font-semibold text-neutral-100">Deixar mais competitivo</h2>
+            <p className="text-[11px] text-neutral-500">
+              Comparação com o meta atual e trocas sugeridas.
+            </p>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={regenerate}
+              disabled={loading}
+              title="Gerar novamente (ignora o cache)"
+              className="rounded-md border border-neutral-700 px-2 py-1 text-[11px] text-neutral-300 transition hover:border-neutral-500 disabled:opacity-40"
+            >
+              ↻
+            </button>
+            <button
+              type="button"
+              onClick={copy}
+              disabled={!data}
+              className="rounded-md border border-neutral-700 px-2 py-1 text-[11px] text-neutral-300 transition hover:border-neutral-500 disabled:opacity-40"
+            >
+              {copied ? 'copiado' : 'copiar'}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-1 text-neutral-500 transition hover:text-neutral-200"
+              aria-label="Fechar"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {loading && (
+            <div className="flex flex-col items-center gap-2 p-10">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-700 border-t-emerald-400" />
+              <p className="text-xs text-neutral-500">Comparando com o meta…</p>
+            </div>
+          )}
+
+          {error && (
+            <div className="p-5">
+              <p className="text-sm text-red-400">{error.message}</p>
+              {error.code === 'missing_key' && (
+                <p className="mt-2 text-[11px] text-neutral-500">
+                  Configure `DEEPSEEK_API_KEY` em `apps/web/.env.local` e reinicie o servidor.
+                </p>
+              )}
+              {error.code === 'meta_missing' && (
+                <p className="mt-2 text-[11px] text-neutral-500">
+                  Rode `npm run meta` para baixar o snapshot do Limitless.
+                </p>
+              )}
+            </div>
+          )}
+
+          {data && (
+            <div>
+              {data.archetype && (
+                <div className="border-b border-neutral-800 px-4 py-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-xs font-semibold text-neutral-200">
+                      Referência: {data.archetype.name}
+                    </span>
+                    <span className="shrink-0 text-[10px] text-neutral-500">
+                      {pct(data.archetype.share)} do meta
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-neutral-800">
+                    <div
+                      className="h-full rounded-full bg-emerald-500"
+                      style={{ width: `${Math.min(100, Math.max(2, data.overlap * 100))}%` }}
+                    />
+                  </div>
+                  <p className="mt-1 text-[10px] text-neutral-600">
+                    aderência atual: {pct(data.overlap)}
+                  </p>
+                </div>
+              )}
+
+              <Section title="Diagnóstico">
+                <p className="text-sm leading-relaxed text-neutral-200">{data.plan.summary}</p>
+                {data.plan.diagnosis.length > 0 && (
+                  <ul className="mt-2 space-y-1">
+                    {data.plan.diagnosis.map((item, index) => (
+                      <li key={index} className="text-[11px] text-neutral-400">
+                        • {item}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Section>
+
+              <Section title={`Trocas sugeridas (${data.plan.swaps.length})`}>
+                {data.plan.swaps.length === 0 ? (
+                  <p className="text-[11px] text-neutral-500">
+                    A IA não propôs trocas — o deck já está alinhado com o arquétipo.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {data.plan.swaps.map((swap, index) => (
+                      <li
+                        key={`${swap.out.name}-${index}`}
+                        className="rounded-lg border border-neutral-800 bg-neutral-950/60 p-2"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-red-300">
+                            − {swap.out.qty}x {swap.out.name}
+                          </span>
+                          <span className="text-neutral-600">→</span>
+                          <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
+                            + {swap.in.qty}x {swap.in.name}
+                          </span>
+                        </div>
+                        {swap.why && (
+                          <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">
+                            {swap.why}
+                          </p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Section>
+
+              {data.plan.notes.length > 0 && (
+                <Section title="Observações">
+                  <ul className="space-y-1">
+                    {data.plan.notes.map((note, index) => (
+                      <li key={index} className="text-[11px] text-amber-300/90">
+                        ⚠ {note}
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between border-t border-neutral-800 px-4 py-2 text-[10px] text-neutral-500">
+          <span>Sugestão de IA — confira a legalidade e o texto das cartas.</span>
+          <span>
+            {data?.cached ? 'cache' : ''}
+            {data?.usage?.total_tokens ? ` · ${data.usage.total_tokens} tokens` : ''}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

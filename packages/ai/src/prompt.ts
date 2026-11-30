@@ -1,4 +1,4 @@
-import type { CoachInput, PlaybookTone } from './types.ts';
+import type { CoachInput, ImprovementInput, PlaybookTone } from './types.ts';
 
 const SYSTEM = `Você é um treinador experiente de Pokémon TCG, especialista no formato Standard.
 Você escreve playbooks curtos e práticos para jogadores humanos, em português do Brasil.
@@ -45,8 +45,7 @@ function percent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-export function buildMessages(input: CoachInput): Array<{ role: 'system' | 'user'; content: string }> {
-  const { cards, summary, tone } = input;
+export function buildMessages(input: CoachInput): Array<{ role: 'system' | 'user'; content: string }> {  const { cards, summary, tone } = input;
 
   const cardLines = cards
     .map((card) => {
@@ -81,6 +80,79 @@ Gere o playbook em JSON.`;
 
   return [
     { role: 'system', content: SYSTEM },
+    { role: 'user', content: user },
+  ];
+}
+
+const IMPROVE_SYSTEM = `Você ajusta decks competitivos de Pokémon TCG (Standard) para o meta atual.
+Seu objetivo é deixar a lista mais competitiva com trocas concretas, sem mudar a identidade do deck.
+
+Regras obrigatórias:
+- Só sugira cartas que estejam na POOL fornecida (meta atual + deck). Nunca invente cartas.
+- Cada troca remove e adiciona a MESMA quantidade (o deck continua com 60 cartas).
+- Nunca remova mais cópias do que o deck tem.
+- Preserve o plano principal do deck: não remova as cartas centrais do arquétipo.
+- Priorize o que o arquétipo de referência usa e falta na lista.
+- Explique cada troca em 1 frase, citando o motivo (consistência, energia, matchup...).
+- Responda APENAS com um objeto JSON válido, sem markdown.
+
+Formato:
+{
+  "summary": "2 frases com o diagnóstico geral e o objetivo dos ajustes",
+  "diagnosis": ["ponto objetivo 1", "ponto objetivo 2"],
+  "swaps": [
+    {
+      "out": { "name": "carta do deck", "qty": 1 },
+      "in": { "name": "carta da pool", "qty": 1 },
+      "why": "motivo em 1 frase"
+    }
+  ],
+  "notes": ["observação final 1"]
+}`;
+
+export function buildImprovementMessages(
+  input: ImprovementInput,
+): Array<{ role: 'system' | 'user'; content: string }> {
+  const { cards, summary, meta, pool } = input;
+
+  const cardLines = cards
+    .map((card) => {
+      const text = card.text.replace(/\s+/g, ' ').trim().slice(0, 220);
+      return `${card.qty}x ${card.name} [${card.category}]${text ? ` — ${text}` : ''}`;
+    })
+    .join('\n');
+
+  const archetype = meta
+    ? `${meta.archetype.name} (${(meta.archetype.share * 100).toFixed(1)}% do meta, aderência ${(meta.archetype.overlap * 100).toFixed(1)}%)`
+    : 'sem correspondência clara com o meta';
+
+  const missing = meta?.missing.map((card) => `${card.name} (${card.avgQty.toFixed(1)}x)`).join(', ') || '—';
+  const extra = meta?.extra.map((card) => `${card.name} (${card.qty}x)`).join(', ') || '—';
+  const top = meta?.top.map((item) => `${item.name} ${(item.share * 100).toFixed(1)}%`).join(', ') || '—';
+
+  const user = `DECK ATUAL (60 cartas)
+Pokémon: ${summary.pokemon} | Treinador: ${summary.trainer} | Energia: ${summary.energy}
+Básicos: ${summary.basics} | Mão inicial com Básico: ${percent(summary.pOpeningBasic)}
+Energia até o T2: ${percent(summary.pEnergyTurn2)}
+Papéis por cópia: ${Object.entries(summary.roles).map(([role, count]) => `${role}: ${count}`).join(', ') || '—'}
+Lacunas: ${summary.gaps.join('; ') || 'nenhuma'}
+
+CARTAS
+${cardLines}
+
+REFERÊNCIA DE META
+Arquétipo mais próximo: ${archetype}
+O arquétipo usa e falta no deck: ${missing}
+O deck usa e o arquétipo não: ${extra}
+Top do meta: ${top}
+
+POOL PERMITIDA (use apenas estes nomes)
+${pool.slice(0, 600).join(', ')}
+
+Proponha de 2 a 6 trocas que deixem o deck mais competitivo. Gere o JSON.`;
+
+  return [
+    { role: 'system', content: IMPROVE_SYSTEM },
     { role: 'user', content: user },
   ];
 }

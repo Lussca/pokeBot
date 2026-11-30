@@ -1,5 +1,13 @@
-import type { CoachInput, Playbook, PlaybookResult } from './types.ts';
-import { buildMessages } from './prompt.ts';
+import type {
+  CoachInput,
+  ImprovementInput,
+  ImprovementPlan,
+  ImprovementResult,
+  ImprovementSwap,
+  Playbook,
+  PlaybookResult,
+} from './types.ts';
+import { buildImprovementMessages, buildMessages } from './prompt.ts';
 
 const DEFAULT_BASE = process.env.DEEPSEEK_BASE_URL ?? 'https://api.deepseek.com';
 const DEFAULT_MODEL = process.env.DEEPSEEK_MODEL ?? 'deepseek-chat';
@@ -157,21 +165,22 @@ export function extractJson(content: string): unknown {
   }
 }
 
-interface CompletionResult {
-  content: string;
-  finishReason: string | null;
+interface ChatResult {
+  parsed: unknown;
   usage?: PlaybookResult['usage'];
 }
 
-export async function generatePlaybook(
-  input: CoachInput,
+async function chatJson(
+  messages: Array<{ role: 'system' | 'user'; content: string }>,
   options: GenerateOptions,
-): Promise<PlaybookResult> {
+  baseTokens: number,
+): Promise<ChatResult> {
   const baseUrl = (options.baseUrl ?? DEFAULT_BASE).replace(/\/+$/, '');
   const model = options.model ?? DEFAULT_MODEL;
-  const baseTokens = input.tone === 'short' ? 1400 : 2800;
 
-  const call = async (maxTokens: number): Promise<CompletionResult> => {
+  const call = async (
+    maxTokens: number,
+  ): Promise<{ content: string; finishReason: string | null; usage?: PlaybookResult['usage'] }> => {
     const timeout = AbortSignal.timeout(options.timeoutMs ?? 45_000);
 
     let response: Response;
@@ -184,7 +193,7 @@ export async function generatePlaybook(
         },
         body: JSON.stringify({
           model,
-          messages: buildMessages(input),
+          messages,
           response_format: { type: 'json_object' },
           temperature: 0.2,
           max_tokens: maxTokens,
@@ -229,8 +238,7 @@ export async function generatePlaybook(
     // na segunda tentativa, dobra o limite de tokens
     const result = await call(baseTokens * (attempt + 1));
     try {
-      const parsed = extractJson(result.content);
-      return { playbook: normalizePlaybook(parsed, input), usage: result.usage };
+      return { parsed: extractJson(result.content), usage: result.usage };
     } catch {
       console.warn(
         `[ai] resposta inválida (tentativa ${attempt + 1}, finish=${result.finishReason}):`,
@@ -239,8 +247,94 @@ export async function generatePlaybook(
     }
   }
 
-  throw new DeepSeekError(
-    'A IA retornou uma resposta incompleta. Tente novamente ou use o tom Curto.',
-    502,
-  );
+  throw new DeepSeekError('A IA retornou uma resposta incompleta. Tente novamente.', 502);
+}
+
+export async function generatePlaybook(
+  input: CoachInput,
+  options: GenerateOptions,
+): Promise<PlaybookResult> {
+  const baseTokens = input.tone === 'short' ? 1400 : 2800;
+  const { parsed, usage } = await chatJson(buildMessages(input), options, baseTokens);
+  return { playbook: normalizePlaybook(parsed, input), usage };
+}
+
+/**
+ * Valida as trocas contra o deck e a pool: nomes existentes, cópias disponíveis
+ * e mesma quantidade removida/adicionada.
+ */
+export function normalizeImprovement(
+  parsed: unknown,
+  input: ImprovementInput,
+): ImprovementPlan {
+  if (typeof parsed !== 'object' || parsed === null) {
+    throw new DeepSeekError('Resposta da IA não é um objeto JSON.', 502);
+  }
+  const raw = parsed as Record<string, unknown>;
+
+  const summary = asString(raw['summary']);
+  if (summary === '') {
+    throw new DeepSeekError('Resposta da IA sem resumo.', 502);
+  }
+
+  const deck = new Map<string, { name: string; qty: number }>();
+  for (const card of input.cards) {
+    const key = card.name.toLowerCase();
+    const current = deck.get(key);
+    if (current) current.qty += card.qty;
+    else deck.set(key, { name: card.name, qty: card.qty });
+  }
+
+  const pool = new Map(input.pool.map((name) => [name.toLowerCase(), name]));
+  const used = new Map<string, number>();
+  const swaps: ImprovementSwap[] = [];
+
+  if (Array.isArray(raw['swaps'])) {
+    for (const item of raw['swaps']) {
+      if (swaps.length >= 6) break;
+      const record = item as Record<string, unknown>;
+      const out = record['out'] as Record<string, unknown> | undefined;
+      const incoming = record['in'] as Record<string, unknown> | undefined;
+      if (!out || !incoming) continue;
+
+      const outName = asString(out['name']);
+      const inName = asString(incoming['name']);
+      if (outName === '' || inName === '') continue;
+
+      const outKey = outName.toLowerCase();
+      const deckCard = deck.get(outKey);
+      if (!deckCard) continue; // precisa estar no deck
+      const poolName = pool.get(inName.toLowerCase());
+      if (!poolName) continue; // precisa estar na pool
+      if (outKey === inName.toLowerCase()) continue;
+
+      const available = deckCard.qty - (used.get(outKey) ?? 0);
+      const requested = Math.max(1, Math.floor(Number(out['qty']) || 1));
+      const offered = Math.max(1, Math.floor(Number(incoming['qty']) || 1));
+      const qty = Math.min(requested, offered, available, 4);
+      if (!Number.isFinite(qty) || qty <= 0) continue;
+
+      used.set(outKey, (used.get(outKey) ?? 0) + qty);
+      swaps.push({
+        out: { name: deckCard.name, qty },
+        in: { name: poolName, qty },
+        why: asString(record['why']),
+      });
+    }
+  }
+
+  return {
+    summary,
+    diagnosis: asStringList(raw['diagnosis'], 6),
+    swaps,
+    notes: asStringList(raw['notes'], 6),
+  };
+}
+
+export async function generateImprovement(
+  input: ImprovementInput,
+  options: GenerateOptions,
+): Promise<ImprovementResult> {
+  const { parsed, usage } = await chatJson(buildImprovementMessages(input), options, 2600);
+  return { plan: normalizeImprovement(parsed, input), usage };
 }

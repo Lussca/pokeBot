@@ -5,7 +5,7 @@
   "type": "module",
   "exports": { ".": "./src/index.ts" },
   "scripts": {
-    "test": "node --no-warnings --test src/prompt.test.ts",
+    "test": "node --no-warnings --test src/prompt.test.ts src/improve.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   }
 }

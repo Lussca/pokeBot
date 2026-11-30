@@ -128,3 +128,22 @@ export interface CoachResponse {
   cached: boolean;
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
 }
+
+export interface ImprovementPlan {
+  summary: string;
+  diagnosis: string[];
+  swaps: Array<{
+    out: { name: string; qty: number };
+    in: { name: string; qty: number };
+    why: string;
+  }>;
+  notes: string[];
+}
+
+export interface ImproveResponse {
+  plan: ImprovementPlan;
+  cached: boolean;
+  usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+  archetype: { id: number; name: string; share: number } | null;
+  overlap: number;
+}
