@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { normalizeImprovement } from './deepseek.ts';
+import { isTeraPrinting } from './tera.ts';
 import { buildImprovementMessages } from './prompt.ts';
 import type { ImprovementInput } from './types.ts';
 
@@ -67,6 +68,7 @@ const input: ImprovementInput = {
     { name: 'Buddy-Buddy Poffin', roles: ['search'], isAceSpec: false },
     { name: "Rosa's Encouragement", roles: ['acceleration'], isAceSpec: false },
     { name: 'Prime Catcher', roles: ['gust'], isAceSpec: true },
+    { name: 'Glass Trumpet', roles: ['acceleration'], isAceSpec: false },
     { name: 'Fire Energy', roles: [], isAceSpec: false },
   ],
 };
@@ -356,6 +358,57 @@ test('energia básica pode passar de 4 cópias', () => {
     input,
   );
   assert.equal(plan.swaps.length, 1);
+});
+
+test('bloqueia Glass Trumpet sem Pokémon Tera', () => {
+  const plan = normalizeImprovement(
+    {
+      summary: 'Aceleração.',
+      diagnosis: [],
+      swaps: [
+        {
+          out: { name: 'Fire Energy', qty: 1 },
+          in: { name: 'Glass Trumpet', qty: 1 },
+          why: 'acelera',
+        },
+      ],
+      notes: [],
+    },
+    input,
+  );
+  assert.equal(plan.swaps.length, 0);
+});
+
+test('aceita Glass Trumpet quando há Pokémon Tera', () => {
+  const withTera: ImprovementInput = {
+    ...input,
+    cards: input.cards.map((card) =>
+      card.name === 'Dragapult ex' ? { ...card, isTera: true } : card,
+    ),
+  };
+  const plan = normalizeImprovement(
+    {
+      summary: 'Aceleração.',
+      diagnosis: [],
+      swaps: [
+        {
+          out: { name: 'Fire Energy', qty: 1 },
+          in: { name: 'Glass Trumpet', qty: 1 },
+          why: 'acelera',
+        },
+      ],
+      notes: [],
+    },
+    withTera,
+  );
+  assert.equal(plan.swaps.length, 1);
+});
+
+test('isTeraPrinting identifica por set e número', () => {
+  assert.equal(isTeraPrinting('TWM', '130'), true);
+  assert.equal(isTeraPrinting('TWM', '129'), false);
+  assert.equal(isTeraPrinting('SVP', '165'), true);
+  assert.equal(isTeraPrinting(null, '130'), false);
 });
 
 test('rejeita plano sem resumo', () => {

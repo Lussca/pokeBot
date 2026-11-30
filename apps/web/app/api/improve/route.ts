@@ -5,6 +5,7 @@ import {
   DeepSeekError,
   generateImprovement,
   getCached,
+  isTeraPrinting,
   setCached,
 } from '@pokebot/ai';
 import type { ImprovementInput, ImprovementPlan } from '@pokebot/ai';
@@ -79,6 +80,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       name,
       roles: record ? cardStore.rolesOf(record.id) : [],
       isAceSpec: record ? cardStore.flagsOf(record).isAceSpec : false,
+      isTera: record ? isTeraPrinting(record.setCode, record.localId) : false,
     };
   });
 
@@ -96,6 +98,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         isAceSpec: entry.card?.isAceSpec ?? false,
         isRadiant: entry.card?.isRadiant ?? false,
         isPrismStar: entry.card?.isPrismStar ?? false,
+        isTera: record ? isTeraPrinting(record.setCode, record.localId) : false,
       };
     }),
     summary: {

@@ -10,6 +10,7 @@ export interface CoachCard {
   isAceSpec?: boolean;
   isRadiant?: boolean;
   isPrismStar?: boolean;
+  isTera?: boolean;
 }
 
 export interface CoachSummary {
@@ -61,7 +62,7 @@ export interface ImprovementInput {
     top: Array<{ name: string; share: number }>;
   } | null;
   /** Cartas que a IA pode sugerir (meta atual + deck), com seus papéis. */
-  pool: Array<{ name: string; roles: string[]; isAceSpec: boolean }>;
+  pool: Array<{ name: string; roles: string[]; isAceSpec: boolean; isTera?: boolean }>;
   /** Tipos de energia exigidos pelos ataques das cartas do deck (ex.: Fire, Lightning). */
   neededEnergyTypes: string[];
   /** Preferências do jogador (texto livre) que a IA deve respeitar. */

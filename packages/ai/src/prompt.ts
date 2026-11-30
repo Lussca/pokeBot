@@ -102,6 +102,7 @@ Regras obrigatórias:
 - Só sugira carta de busca se o deck tiver alvo válido: Buddy-Buddy Poffin exige Básico
   com até 70 HP; Nest Ball exige Básico; Rare Candy exige um Estágio 2 no deck.
 - Rosa's Encouragement só funciona se o deck tiver um Pokémon de Estágio 2.
+- Glass Trumpet só funciona se o deck tiver um Pokémon **Tera**.
 - Poké Pad só busca Pokémon SEM Rule Box — inútil num deck só de Pokémon ex/V.
 - Não remova energia básica de um tipo exigido pelos ataques do deck.
 - Não reduza o total de energia do deck.
@@ -136,7 +137,11 @@ export function buildImprovementMessages(
     .map((card) => {
       const text = card.text.replace(/\s+/g, ' ').trim().slice(0, 220);
       const roles = card.roles && card.roles.length > 0 ? ` {${card.roles.join(', ')}}` : '';
-      const stats = [card.hp ? `HP ${card.hp}` : '', card.isAceSpec ? 'ACE SPEC' : '']
+      const stats = [
+        card.hp ? `HP ${card.hp}` : '',
+        card.isAceSpec ? 'ACE SPEC' : '',
+        card.isTera ? 'Tera' : '',
+      ]
         .filter(Boolean)
         .join(' · ');
       const statsPart = stats ? ` (${stats})` : '';

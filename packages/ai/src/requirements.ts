@@ -7,6 +7,7 @@ export interface RequirementCard {
   isAceSpec?: boolean;
   isRadiant?: boolean;
   isPrismStar?: boolean;
+  isTera?: boolean;
 }
 
 function key(name: string): string {
@@ -45,6 +46,7 @@ const RULES: Record<string, (deck: RequirementCard[]) => boolean> = {
   'rare candy': (deck) =>
     deck.some((card) => card.stage === 'stage2') && deck.some(isBasic),
   "rosa's encouragement": (deck) => deck.some((card) => card.stage === 'stage2'),
+  'glass trumpet': (deck) => deck.some((card) => card.isTera === true),
   'energy search': (deck) => deck.some((card) => card.category === 'energy'),
   'earthen vessel': (deck) => deck.some((card) => card.category === 'energy'),
 };

@@ -310,6 +310,7 @@ export function normalizeImprovement(
     isAceSpec: boolean;
     isRadiant: boolean;
     isPrismStar: boolean;
+    isTera: boolean;
   }
 
   const working = new Map<string, WorkingCard>();
@@ -329,6 +330,7 @@ export function normalizeImprovement(
         isAceSpec: Boolean(card.isAceSpec),
         isRadiant: Boolean(card.isRadiant),
         isPrismStar: Boolean(card.isPrismStar),
+        isTera: Boolean(card.isTera),
       });
     }
   }
@@ -400,6 +402,7 @@ export function normalizeImprovement(
           isAceSpec: poolCard.isAceSpec,
           isRadiant: false,
           isPrismStar: false,
+          isTera: Boolean(poolCard.isTera),
         });
       }
 
