@@ -277,17 +277,27 @@ export function normalizeImprovement(
     throw new DeepSeekError('Resposta da IA sem resumo.', 502);
   }
 
-  const deck = new Map<string, { name: string; qty: number }>();
+  const deck = new Map<string, { name: string; qty: number; roles: string[] }>();
   for (const card of input.cards) {
     const key = card.name.toLowerCase();
     const current = deck.get(key);
     if (current) current.qty += card.qty;
-    else deck.set(key, { name: card.name, qty: card.qty });
+    else deck.set(key, { name: card.name, qty: card.qty, roles: card.roles ?? [] });
   }
 
-  const pool = new Map(input.pool.map((name) => [name.toLowerCase(), name]));
+  const pool = new Map(input.pool.map((entry) => [entry.name.toLowerCase(), entry]));
+
+  const PROTECTED_ROLES = ['disruption', 'gust', 'switch', 'recovery'];
+  let roleCount = new Map<string, number>();
+  for (const card of input.cards) {
+    for (const role of card.roles ?? []) {
+      roleCount.set(role, (roleCount.get(role) ?? 0) + card.qty);
+    }
+  }
+
   const used = new Map<string, number>();
   const swaps: ImprovementSwap[] = [];
+  let blocked = 0;
 
   if (Array.isArray(raw['swaps'])) {
     for (const item of raw['swaps']) {
@@ -304,8 +314,8 @@ export function normalizeImprovement(
       const outKey = outName.toLowerCase();
       const deckCard = deck.get(outKey);
       if (!deckCard) continue; // precisa estar no deck
-      const poolName = pool.get(inName.toLowerCase());
-      if (!poolName) continue; // precisa estar na pool
+      const poolCard = pool.get(inName.toLowerCase());
+      if (!poolCard) continue; // precisa estar na pool
       if (outKey === inName.toLowerCase()) continue;
 
       const available = deckCard.qty - (used.get(outKey) ?? 0);
@@ -314,20 +324,43 @@ export function normalizeImprovement(
       const qty = Math.min(requested, offered, available, 4);
       if (!Number.isFinite(qty) || qty <= 0) continue;
 
+      // Trava de papéis: não deixa uma função escassa cair abaixo de 2 cópias.
+      const after = new Map(roleCount);
+      for (const role of deckCard.roles) after.set(role, (after.get(role) ?? 0) - qty);
+      for (const role of poolCard.roles) after.set(role, (after.get(role) ?? 0) + qty);
+
+      const violates = PROTECTED_ROLES.some((role) => {
+        const before = roleCount.get(role) ?? 0;
+        const now = after.get(role) ?? 0;
+        return before > 0 && now < 2 && now < before;
+      });
+      if (violates) {
+        blocked += 1;
+        continue;
+      }
+
+      roleCount = after;
       used.set(outKey, (used.get(outKey) ?? 0) + qty);
       swaps.push({
         out: { name: deckCard.name, qty },
-        in: { name: poolName, qty },
+        in: { name: poolCard.name, qty },
         why: asString(record['why']),
       });
     }
+  }
+
+  const notes = asStringList(raw['notes'], 6);
+  if (blocked > 0) {
+    notes.push(
+      `${blocked} troca(s) descartada(s) por reduzir funções essenciais abaixo de 2 cópias (disruption, gust, switch, recovery).`,
+    );
   }
 
   return {
     summary,
     diagnosis: asStringList(raw['diagnosis'], 6),
     swaps,
-    notes: asStringList(raw['notes'], 6),
+    notes,
   };
 }
 

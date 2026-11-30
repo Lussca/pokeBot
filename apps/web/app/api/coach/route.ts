@@ -41,6 +41,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     qty: entry.qty,
     category: entry.card?.category ?? 'trainer',
     text: entry.card ? (cardStore.byId(entry.card.id)?.text ?? '') : '',
+    roles: entry.card ? cardStore.rolesOf(entry.card.id) : [],
   }));
 
   const tone: PlaybookTone = body.tone === 'short' ? 'short' : 'tactical';

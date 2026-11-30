@@ -53,7 +53,12 @@ export async function POST(request: Request): Promise<NextResponse> {
   const metaNames = snapshot.archetypes.flatMap((archetype) =>
     archetype.cards.map((card) => card.name),
   );
-  const pool = [...new Set([...metaNames, ...deckNames])].slice(0, 600);
+  const poolNames = [...new Set([...metaNames, ...deckNames])].slice(0, 600);
+  const pool = poolNames.map((name) => {
+    const records = cardStore.byName(name);
+    const record = records.find((candidate) => candidate.standard) ?? records[0];
+    return { name, roles: record ? cardStore.rolesOf(record.id) : [] };
+  });
 
   const input: ImprovementInput = {
     cards: entries.map((entry) => ({
@@ -61,6 +66,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       qty: entry.qty,
       category: entry.card?.category ?? 'trainer',
       text: entry.card ? (cardStore.byId(entry.card.id)?.text ?? '') : '',
+      roles: entry.card ? cardStore.rolesOf(entry.card.id) : [],
     })),
     summary: {
       total: report.counts.total,

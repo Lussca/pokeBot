@@ -92,6 +92,12 @@ Regras obrigatórias:
 - Cada troca remove e adiciona a MESMA quantidade (o deck continua com 60 cartas).
 - Nunca remova mais cópias do que o deck tem.
 - Preserve o plano principal do deck: não remova as cartas centrais do arquétipo.
+- Cartas fora do arquétipo NÃO são automaticamente descartáveis: podem ser techs contra o
+  meta local (ex.: disruption de mão, cura, counter de stadium).
+- NUNCA reduza as funções disruption, gust, switch ou recovery para menos de 2 cópias.
+  Se remover uma dessas cartas, a substituta precisa ter a mesma função.
+- Prefira reduzir cópias redundantes (4x de algo que o meta usa menos) a mexer em funções
+  únicas do deck.
 - Priorize o que o arquétipo de referência usa e falta na lista.
 - Explique cada troca em 1 frase, citando o motivo (consistência, energia, matchup...).
 - Responda APENAS com um objeto JSON válido, sem markdown.
@@ -118,7 +124,8 @@ export function buildImprovementMessages(
   const cardLines = cards
     .map((card) => {
       const text = card.text.replace(/\s+/g, ' ').trim().slice(0, 220);
-      return `${card.qty}x ${card.name} [${card.category}]${text ? ` — ${text}` : ''}`;
+      const roles = card.roles && card.roles.length > 0 ? ` {${card.roles.join(', ')}}` : '';
+      return `${card.qty}x ${card.name} [${card.category}]${roles}${text ? ` — ${text}` : ''}`;
     })
     .join('\n');
 
@@ -147,7 +154,10 @@ O deck usa e o arquétipo não: ${extra}
 Top do meta: ${top}
 
 POOL PERMITIDA (use apenas estes nomes)
-${pool.slice(0, 600).join(', ')}
+${pool
+  .slice(0, 600)
+  .map((card) => card.name)
+  .join(', ')}
 
 Proponha de 2 a 6 trocas que deixem o deck mais competitivo. Gere o JSON.`;
 

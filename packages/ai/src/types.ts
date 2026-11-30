@@ -3,6 +3,8 @@ export interface CoachCard {
   qty: number;
   category: 'pokemon' | 'trainer' | 'energy';
   text: string;
+  /** Papéis detectados (draw, search, gust, disruption, recovery, switch...). */
+  roles?: string[];
 }
 
 export interface CoachSummary {
@@ -53,8 +55,8 @@ export interface ImprovementInput {
     extra: Array<{ name: string; qty: number }>;
     top: Array<{ name: string; share: number }>;
   } | null;
-  /** Cartas que a IA pode sugerir (meta atual + deck). */
-  pool: string[];
+  /** Cartas que a IA pode sugerir (meta atual + deck), com seus papéis. */
+  pool: Array<{ name: string; roles: string[] }>;
 }
 
 export interface ImprovementSwap {
