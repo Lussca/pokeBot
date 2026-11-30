@@ -22,12 +22,34 @@ export class DeepSeekError extends Error {
   }
 }
 
+const BASIC_ENERGY_NAMES = [
+  'Grass',
+  'Fire',
+  'Water',
+  'Lightning',
+  'Psychic',
+  'Fighting',
+  'Darkness',
+  'Metal',
+  'Fairy',
+];
+
+/** "Fire Energy" / "Basic {R} Energy" -> "fire" */
+function basicEnergyType(name: string): string | null {
+  const normalized = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/^basic\s+/i, '')
+    .trim();
+  const match = new RegExp(`^(${BASIC_ENERGY_NAMES.join('|')}) Energy$`, 'i').exec(normalized);
+  return match ? (match[1] ?? '').toLowerCase() : null;
+}
+
 function asString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function asStringList(value: unknown, max = 8): string[] {
-  if (!Array.isArray(value)) return [];
+function asStringList(value: unknown, max = 8): string[] {  if (!Array.isArray(value)) return [];
   return value
     .filter((item): item is string => typeof item === 'string' && item.trim() !== '')
     .map((item) => item.trim())
@@ -286,6 +308,8 @@ export function normalizeImprovement(
     stage: string | null;
     hp: number | null;
     isAceSpec: boolean;
+    isRadiant: boolean;
+    isPrismStar: boolean;
   }
 
   const working = new Map<string, WorkingCard>();
@@ -303,6 +327,8 @@ export function normalizeImprovement(
         stage: card.stage ?? null,
         hp: card.hp ?? null,
         isAceSpec: Boolean(card.isAceSpec),
+        isRadiant: Boolean(card.isRadiant),
+        isPrismStar: Boolean(card.isPrismStar),
       });
     }
   }
@@ -311,6 +337,10 @@ export function normalizeImprovement(
   const PROTECTED_ROLES = ['disruption', 'gust', 'switch', 'recovery'];
   const swaps: ImprovementSwap[] = [];
   let blocked = 0;
+
+  const allowedEnergyTypes = new Set(
+    input.neededEnergyTypes.map((type) => type.toLowerCase()),
+  );
 
   const roleCounts = (deck: Map<string, WorkingCard>): Map<string, number> => {
     const counts = new Map<string, number>();
@@ -368,10 +398,19 @@ export function normalizeImprovement(
           stage: null,
           hp: null,
           isAceSpec: poolCard.isAceSpec,
+          isRadiant: false,
+          isPrismStar: false,
         });
       }
 
       const afterCards = [...after.values()];
+
+      // Não remove energia básica de um tipo exigido pelos ataques do deck.
+      const energyType = basicEnergyType(deckCard.name);
+      if (energyType && allowedEnergyTypes.has(energyType)) {
+        blocked += 1;
+        continue;
+      }
 
       // O deck pode ter no máximo 1 ACE SPEC.
       if (aceSpecTotal(afterCards) > 1) {

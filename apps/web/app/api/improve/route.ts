@@ -47,8 +47,18 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const match = matchArchetype(entries, snapshot.archetypes);
-
   const cardStore = getStore();
+
+  const neededEnergyTypes = new Set<string>();
+  for (const entry of entries) {
+    const record = entry.card ? cardStore.byId(entry.card.id) : undefined;
+    for (const attack of record?.attacks ?? []) {
+      for (const type of attack.cost ?? []) {
+        if (type && type !== 'Colorless') neededEnergyTypes.add(type);
+      }
+    }
+  }
+
   const deckNames = entries.map((entry) => entry.card?.name ?? entry.name);
   const metaNames = snapshot.archetypes.flatMap((archetype) =>
     archetype.cards.map((card) => card.name),
@@ -76,6 +86,8 @@ export async function POST(request: Request): Promise<NextResponse> {
         hp: record?.hp ?? null,
         stage: entry.card?.stage ?? null,
         isAceSpec: entry.card?.isAceSpec ?? false,
+        isRadiant: entry.card?.isRadiant ?? false,
+        isPrismStar: entry.card?.isPrismStar ?? false,
       };
     }),
     summary: {
@@ -105,6 +117,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         }
       : null,
     pool,
+    neededEnergyTypes: [...neededEnergyTypes],
   };
 
   const hash = createHash('sha256')

@@ -8,6 +8,8 @@ export interface CoachCard {
   hp?: number | null;
   stage?: string | null;
   isAceSpec?: boolean;
+  isRadiant?: boolean;
+  isPrismStar?: boolean;
 }
 
 export interface CoachSummary {
@@ -60,6 +62,8 @@ export interface ImprovementInput {
   } | null;
   /** Cartas que a IA pode sugerir (meta atual + deck), com seus papéis. */
   pool: Array<{ name: string; roles: string[]; isAceSpec: boolean }>;
+  /** Tipos de energia exigidos pelos ataques das cartas do deck (ex.: Fire, Lightning). */
+  neededEnergyTypes: string[];
 }
 
 export interface ImprovementSwap {

@@ -22,6 +22,7 @@ export interface CardRecord {
   imageBase: string | null;
   hp: number | null;
   text: string;
+  attacks: Array<{ cost?: string[] }>;
 }
 
 export interface PriceInfo {
@@ -58,6 +59,21 @@ export function normalizeLocalId(localId: string): string {
 
 function setLocalKey(setCode: string, localId: string): string {
   return `${setCode.trim().toUpperCase()}:${normalizeLocalId(localId)}`;
+}
+
+function parseAttacks(raw: string | null): Array<{ cost?: string[] }> {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+      .map((item) => ({
+        cost: Array.isArray(item['cost']) ? (item['cost'] as string[]) : [],
+      }));
+  } catch {
+    return [];
+  }
 }
 
 export function createStore(
@@ -140,6 +156,7 @@ interface CardRow {
   hp: number | null;
   text: string | null;
   image_base: string | null;
+  attacks: string | null;
 }
 
 export function openSqliteStore(file: string): CardStore {
@@ -149,7 +166,7 @@ export function openSqliteStore(file: string): CardStore {
     .prepare(
       `SELECT id, name, local_id, set_id, set_name, set_code, category, trainer_type,
               energy_type, stage, evolves_from, standard, standard_inferred, expanded,
-              rarity, hp, text, image_base
+              rarity, hp, text, image_base, attacks
          FROM cards`,
     )
     .all()
@@ -175,6 +192,7 @@ export function openSqliteStore(file: string): CardStore {
         imageBase: r.image_base,
         hp: r.hp,
         text: r.text ?? '',
+        attacks: parseAttacks(r.attacks),
       };
     });
 

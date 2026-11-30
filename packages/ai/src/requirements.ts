@@ -5,6 +5,8 @@ export interface RequirementCard {
   stage?: string | null;
   hp?: number | null;
   isAceSpec?: boolean;
+  isRadiant?: boolean;
+  isPrismStar?: boolean;
 }
 
 function key(name: string): string {
@@ -18,6 +20,12 @@ function key(name: string): string {
 const isBasic = (card: RequirementCard): boolean =>
   card.category === 'pokemon' && card.stage === 'basic';
 
+/** Pokémon com Rule Box: ex, V, VMAX, VSTAR, V-UNION, Radiant, Prism Star. */
+export function hasRuleBox(card: RequirementCard): boolean {
+  if (card.isRadiant || card.isPrismStar) return true;
+  return /\s(ex|V|VMAX|VSTAR|V-UNION)$/.test(card.name) || card.name.includes('◇');
+}
+
 /**
  * Pré-requisitos de cartas de busca/evolução.
  * Ex.: Buddy-Buddy Poffin só busca Básico com até 70 HP — num deck só de
@@ -26,6 +34,8 @@ const isBasic = (card: RequirementCard): boolean =>
 const RULES: Record<string, (deck: RequirementCard[]) => boolean> = {
   'buddy-buddy poffin': (deck) =>
     deck.some((card) => isBasic(card) && (card.hp ?? Number.POSITIVE_INFINITY) <= 70),
+  'poke pad': (deck) =>
+    deck.some((card) => card.category === 'pokemon' && !hasRuleBox(card)),
   'nest ball': (deck) => deck.some(isBasic),
   'ultra ball': (deck) => deck.some((card) => card.category === 'pokemon'),
   'poke ball': (deck) => deck.some((card) => card.category === 'pokemon'),

@@ -25,6 +25,7 @@ function card(overrides: Partial<CardRecord>): CardRecord {
     imageBase: null,
     hp: 60,
     text: '',
+    attacks: [],
     ...overrides,
   };
 }

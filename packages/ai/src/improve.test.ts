@@ -5,6 +5,7 @@ import { buildImprovementMessages } from './prompt.ts';
 import type { ImprovementInput } from './types.ts';
 
 const input: ImprovementInput = {
+  neededEnergyTypes: [],
   cards: [
     {
       name: 'Dragapult ex',
@@ -25,6 +26,7 @@ const input: ImprovementInput = {
       roles: ['disruption'],
     },
     { name: 'Fire Energy', qty: 5, category: 'energy', text: '', roles: [] },
+    { name: 'Lightning Energy', qty: 3, category: 'energy', text: '', roles: [] },
     {
       name: 'Legacy Energy',
       qty: 1,
@@ -58,6 +60,7 @@ const input: ImprovementInput = {
     { name: "Lillie's Determination", roles: ['draw'], isAceSpec: false },
     { name: 'Ultra Ball', roles: ['search'], isAceSpec: false },
     { name: 'Pokégear 3.0', roles: ['search'], isAceSpec: false },
+    { name: 'Poké Pad', roles: ['search'], isAceSpec: false },
     { name: 'Night Stretcher', roles: ['recovery'], isAceSpec: false },
     { name: 'Buddy-Buddy Poffin', roles: ['search'], isAceSpec: false },
     { name: 'Prime Catcher', roles: ['gust'], isAceSpec: true },
@@ -83,18 +86,19 @@ function withSmallBasic(): ImprovementInput {
   };
 }
 
-test('prompt inclui HP, ACE SPEC e as regras', () => {
-  const messages = buildImprovementMessages(input);
+test('prompt inclui HP, ACE SPEC, energia exigida e as regras', () => {
+  const messages = buildImprovementMessages({ ...input, neededEnergyTypes: ['Fire', 'Lightning'] });
   const user = messages[1]?.content ?? '';
   assert.match(user, /HP 320/);
   assert.match(user, /ACE SPEC/);
-  assert.match(user, /Buddy-Buddy Poffin/);
+  assert.match(user, /Fire, Lightning/);
   const system = messages[0]?.content ?? '';
   assert.match(system, /1 ACE SPEC/);
   assert.match(system, /70 HP/);
+  assert.match(system, /Rule Box/);
 });
 
-test('troca de energia por recuperação é aceita', () => {
+test('troca de energia sem tipo exigido é aceita', () => {
   const plan = normalizeImprovement(
     {
       summary: 'Falta recuperação.',
@@ -105,6 +109,55 @@ test('troca de energia por recuperação é aceita', () => {
       notes: [],
     },
     input,
+  );
+  assert.equal(plan.swaps.length, 1);
+});
+
+test('bloqueia remoção de energia exigida pelos ataques', () => {
+  const plan = normalizeImprovement(
+    {
+      summary: 'Energia.',
+      diagnosis: [],
+      swaps: [
+        {
+          out: { name: 'Lightning Energy', qty: 2 },
+          in: { name: 'Night Stretcher', qty: 2 },
+          why: 'recuperação',
+        },
+      ],
+      notes: [],
+    },
+    { ...input, neededEnergyTypes: ['Fire', 'Lightning'] },
+  );
+  assert.equal(plan.swaps.length, 0);
+});
+
+test('bloqueia Poké Pad num deck só de Pokémon com Rule Box', () => {
+  const plan = normalizeImprovement(
+    {
+      summary: 'Busca.',
+      diagnosis: [],
+      swaps: [
+        { out: { name: 'Fire Energy', qty: 1 }, in: { name: 'Poké Pad', qty: 1 }, why: 'busca' },
+      ],
+      notes: [],
+    },
+    input,
+  );
+  assert.equal(plan.swaps.length, 0);
+});
+
+test('aceita Poké Pad quando há Pokémon sem Rule Box', () => {
+  const plan = normalizeImprovement(
+    {
+      summary: 'Busca.',
+      diagnosis: [],
+      swaps: [
+        { out: { name: 'Fire Energy', qty: 1 }, in: { name: 'Poké Pad', qty: 1 }, why: 'busca' },
+      ],
+      notes: [],
+    },
+    withSmallBasic(),
   );
   assert.equal(plan.swaps.length, 1);
 });

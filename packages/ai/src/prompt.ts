@@ -99,6 +99,8 @@ Regras obrigatórias:
 - O deck pode ter no máximo 1 ACE SPEC. Se já houver uma, não sugira outra.
 - Só sugira carta de busca se o deck tiver alvo válido: Buddy-Buddy Poffin exige Básico
   com até 70 HP; Nest Ball exige Básico; Rare Candy exige um Estágio 2 no deck.
+- Poké Pad só busca Pokémon SEM Rule Box — inútil num deck só de Pokémon ex/V.
+- Não remova energia básica de um tipo exigido pelos ataques do deck.
 - Não reduza o total de energia do deck.
 - Prefira reduzir cópias redundantes (4x de algo que o meta usa menos) a mexer em funções
   únicas do deck.
@@ -149,7 +151,10 @@ export function buildImprovementMessages(
 Pokémon: ${summary.pokemon} | Treinador: ${summary.trainer} | Energia: ${summary.energy}
 Básicos: ${summary.basics} | Mão inicial com Básico: ${percent(summary.pOpeningBasic)}
 Energia até o T2: ${percent(summary.pEnergyTurn2)}
-Papéis por cópia: ${Object.entries(summary.roles).map(([role, count]) => `${role}: ${count}`).join(', ') || '—'}
+Papéis por cópia: ${Object.entries(summary.roles)
+    .map(([role, count]) => `${role}: ${count}`)
+    .join(', ') || '—'}
+Tipos de energia exigidos pelos ataques: ${input.neededEnergyTypes.join(', ') || '—'}
 Lacunas: ${summary.gaps.join('; ') || 'nenhuma'}
 
 CARTAS
