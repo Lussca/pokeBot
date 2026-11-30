@@ -39,7 +39,7 @@ Requisitos: Node.js 24+ (executa TypeScript nativamente).
 
 ```bash
 npm install
-npm run ingest      # baixa e grava a base (cache em packages/cards/.cache)
+npm run ingest      # pare o `npm run dev` antes: o SQLite fica aberto pelo servidor
 npm run dev         # http://localhost:3000
 ```
 
