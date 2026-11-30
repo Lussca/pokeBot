@@ -60,7 +60,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   const deckNames = entries.map((entry) => entry.card?.name ?? entry.name);
-  const metaNames = snapshot.archetypes.flatMap((archetype) =>
+  // Pool = cartas do arquétipo de referência + as do deck. Evita "techs" aleatórias
+  // vindas de outros arquétipos (ex.: Rosa's Encouragement num deck que não a usa).
+  const matchedArchetype = match
+    ? snapshot.archetypes.find((archetype) => archetype.id === match.archetype.id)
+    : undefined;
+  const baseArchetypes = matchedArchetype ? [matchedArchetype] : snapshot.archetypes.slice(0, 3);
+  const metaNames = baseArchetypes.flatMap((archetype) =>
     archetype.cards.map((card) => card.name),
   );
   const poolNames = [...new Set([...metaNames, ...deckNames])].slice(0, 600);

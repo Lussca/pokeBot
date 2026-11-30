@@ -55,8 +55,8 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
   Nomes inventados são descartados (`keyCards` e `searchTargets` validados contra o deck).
 - JSON mode + validação + cache por hash do deck **e do tom** (12h).
 - **Otimizar**: compara com o meta e propõe **trocas concretas** (sai X, entra Y) com
-  justificativa, validando nomes contra o deck e uma pool restrita ao meta atual.
-  Botões de regenerar e copiar e **Aplicar ao deck** (com confirmação e Desfazer).
+  justificativa. A pool de sugestões é restrita ao **arquétipo de referência + seu deck**
+  (evita techs aleatórias de outros arquétipos), com regenerar, copiar e aplicar.
 - **Guarda de papéis**: nenhuma troca pode derrubar `disruption`, `gust`, `switch` ou
   `recovery` abaixo de 2 cópias; as trocas bloqueadas são informadas nas observações.
 - **Regras duras**: no máximo **1 ACE SPEC** no deck; cartas de busca exigem alvo válido

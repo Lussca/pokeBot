@@ -167,7 +167,7 @@ O arquétipo usa e falta no deck: ${missing}
 O deck usa e o arquétipo não: ${extra}
 Top do meta: ${top}
 
-POOL PERMITIDA (use apenas estes nomes)
+POOL PERMITIDA (cartas do arquétipo de referência + as do seu deck; use apenas estes nomes)
 ${pool
   .slice(0, 600)
   .map((card) => card.name)
