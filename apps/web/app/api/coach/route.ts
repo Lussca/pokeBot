@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { DeepSeekError, generatePlaybook, getCached, setCached } from '@pokebot/ai';
-import type { CoachInput } from '@pokebot/ai';
+import type { CoachInput, PlaybookTone } from '@pokebot/ai';
 import { analyzeDeck, getStore } from '@/lib/deck';
 import type { DeckEntryInput } from '@/lib/types';
 
@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request): Promise<NextResponse> {
-  let body: { text?: string; entries?: DeckEntryInput[] };
+  let body: { text?: string; entries?: DeckEntryInput[]; tone?: string; refresh?: boolean };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -43,8 +43,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     text: entry.card ? (cardStore.byId(entry.card.id)?.text ?? '') : '',
   }));
 
+  const tone: PlaybookTone = body.tone === 'short' ? 'short' : 'tactical';
+
   const input: CoachInput = {
     cards,
+    tone,
     summary: {
       total: report.counts.total,
       pokemon: report.counts.pokemon,
@@ -60,11 +63,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   };
 
   const hash = createHash('sha256')
+    .update(tone)
+    .update('|')
     .update(cards.map((card) => `${card.qty}x ${card.name}`).sort().join('|'))
     .digest('hex')
     .slice(0, 20);
 
-  const cached = getCached(hash);
+  const cached = body.refresh ? null : getCached(hash);
   if (cached) {
     return NextResponse.json({ playbook: cached, cached: true });
   }

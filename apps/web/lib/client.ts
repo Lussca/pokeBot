@@ -1,4 +1,11 @@
-import type { AnalyzeResponse, CoachResponse, DeckEntryInput, Printing, SearchResponse } from './types';
+import type {
+  AnalyzeResponse,
+  CoachResponse,
+  DeckEntryInput,
+  PlaybookTone,
+  Printing,
+  SearchResponse,
+} from './types';
 
 export async function searchCardsApi(
   params: Record<string, string | number | undefined>,
@@ -48,12 +55,17 @@ export class CoachError extends Error {
 
 export async function coachApi(
   entries: DeckEntryInput[],
+  options: { tone?: PlaybookTone; refresh?: boolean } = {},
   signal?: AbortSignal,
 ): Promise<CoachResponse> {
   const response = await fetch('/api/coach', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ entries }),
+    body: JSON.stringify({
+      entries,
+      tone: options.tone ?? 'tactical',
+      refresh: Boolean(options.refresh),
+    }),
     signal,
   });
 

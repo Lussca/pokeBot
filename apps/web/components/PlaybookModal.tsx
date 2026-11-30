@@ -1,13 +1,68 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { coachApi, CoachError } from '@/lib/client';
-import type { DeckEntryInput, Playbook } from '@/lib/types';
+import type { DeckEntryInput, Playbook, PlaybookTone } from '@/lib/types';
 
 interface PlaybookModalProps {
   open: boolean;
   entries: DeckEntryInput[];
   onClose: () => void;
+}
+
+function toText(playbook: Playbook): string {
+  const lines: string[] = ['COMO JOGAR', playbook.gameplan, ''];
+
+  if (playbook.turns.length > 0) {
+    lines.push('TURNOS');
+    for (const step of playbook.turns) lines.push(`T${step.turn}: ${step.goal}`);
+    lines.push('');
+  }
+  if (playbook.mulligan) lines.push('MULLIGAN', playbook.mulligan, '');
+  if (playbook.searchTargets.length > 0) {
+    lines.push('O QUE BUSCAR');
+    for (const target of playbook.searchTargets) {
+      lines.push(`- ${target.card}: ${target.get.join(', ')}`);
+    }
+    lines.push('');
+  }
+  if (playbook.prizeMap.length > 0) {
+    lines.push('MAPA DE PRÊMIOS');
+    for (const item of playbook.prizeMap) lines.push(`- ${item}`);
+    lines.push('');
+  }
+  if (playbook.strategy.ahead || playbook.strategy.behind) {
+    lines.push('PLANO A / PLANO B');
+    if (playbook.strategy.ahead) lines.push(`Na frente: ${playbook.strategy.ahead}`);
+    if (playbook.strategy.behind) lines.push(`Atrás: ${playbook.strategy.behind}`);
+    lines.push('');
+  }
+  if (playbook.matchups.length > 0) {
+    lines.push('MATCHUPS');
+    for (const matchup of playbook.matchups) {
+      lines.push(`- ${matchup.archetype}: ${matchup.approach}`);
+    }
+    lines.push('');
+  }
+  if (playbook.combos.length > 0) {
+    lines.push('COMBOS');
+    for (const combo of playbook.combos) {
+      lines.push(combo.name);
+      combo.steps.forEach((step, index) => lines.push(`  ${index + 1}. ${step}`));
+    }
+    lines.push('');
+  }
+  if (playbook.keyCards.length > 0) {
+    lines.push('CARTAS-CHAVE');
+    for (const card of playbook.keyCards) lines.push(`- ${card.name}: ${card.why}`);
+    lines.push('');
+  }
+  if (playbook.commonMistakes.length > 0) {
+    lines.push('ERROS COMUNS');
+    for (const mistake of playbook.commonMistakes) lines.push(`- ${mistake}`);
+  }
+
+  return lines.join('\n');
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -22,22 +77,32 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export function PlaybookModal({ open, entries, onClose }: PlaybookModalProps) {
+  const [request, setRequest] = useState<{ tone: PlaybookTone; id: number }>({
+    tone: 'tactical',
+    id: 0,
+  });
+  const refreshRef = useRef(false);
+
   const [loading, setLoading] = useState(false);
   const [playbook, setPlaybook] = useState<Playbook | null>(null);
   const [cached, setCached] = useState(false);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [usage, setUsage] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
+    const refresh = refreshRef.current;
+    refreshRef.current = false;
 
     setLoading(true);
     setError(null);
     setPlaybook(null);
     setUsage(null);
+    setCopied(false);
 
-    coachApi(entries, controller.signal)
+    coachApi(entries, { tone: request.tone, refresh }, controller.signal)
       .then((result) => {
         setPlaybook(result.playbook);
         setCached(result.cached);
@@ -55,9 +120,45 @@ export function PlaybookModal({ open, entries, onClose }: PlaybookModalProps) {
       });
 
     return () => controller.abort();
-  }, [open, entries]);
+  }, [open, entries, request]);
 
   if (!open) return null;
+
+  function changeTone(tone: PlaybookTone): void {
+    if (tone === request.tone) return;
+    refreshRef.current = false;
+    setRequest((current) => ({ tone, id: current.id + 1 }));
+  }
+
+  function regenerate(): void {
+    refreshRef.current = true;
+    setRequest((current) => ({ ...current, id: current.id + 1 }));
+  }
+
+  async function copy(): Promise<void> {
+    if (!playbook) return;
+    try {
+      await navigator.clipboard.writeText(toText(playbook));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // clipboard bloqueado: ignora
+    }
+  }
+
+  const toneButton = (tone: PlaybookTone, label: string) => (
+    <button
+      type="button"
+      onClick={() => changeTone(tone)}
+      className={`rounded-md px-2 py-1 text-[11px] transition ${
+        request.tone === tone
+          ? 'bg-neutral-800 text-neutral-100'
+          : 'text-neutral-500 hover:text-neutral-300'
+      }`}
+    >
+      {label}
+    </button>
+  );
 
   return (
     <div
@@ -72,28 +173,51 @@ export function PlaybookModal({ open, entries, onClose }: PlaybookModalProps) {
         aria-modal="true"
         aria-label="Playbook do deck"
       >
-        <div className="flex items-start justify-between border-b border-neutral-800 p-4">
+        <div className="flex items-start justify-between gap-2 border-b border-neutral-800 p-4">
           <div>
             <h2 className="text-sm font-semibold text-neutral-100">Como jogar este deck</h2>
             <p className="text-[11px] text-neutral-500">
               Playbook gerado por IA a partir das 60 cartas da lista.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-neutral-500 transition hover:text-neutral-200"
-            aria-label="Fechar"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-1">
+            {toneButton('short', 'Curto')}
+            {toneButton('tactical', 'Tático')}
+            <button
+              type="button"
+              onClick={regenerate}
+              disabled={loading}
+              title="Gerar novamente (ignora o cache)"
+              className="rounded-md border border-neutral-700 px-2 py-1 text-[11px] text-neutral-300 transition hover:border-neutral-500 disabled:opacity-40"
+            >
+              ↻
+            </button>
+            <button
+              type="button"
+              onClick={copy}
+              disabled={!playbook}
+              className="rounded-md border border-neutral-700 px-2 py-1 text-[11px] text-neutral-300 transition hover:border-neutral-500 disabled:opacity-40"
+            >
+              {copied ? 'copiado' : 'copiar'}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-1 text-neutral-500 transition hover:text-neutral-200"
+              aria-label="Fechar"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {loading && (
             <div className="flex flex-col items-center gap-2 p-10">
               <div className="h-6 w-6 animate-spin rounded-full border-2 border-neutral-700 border-t-emerald-400" />
-              <p className="text-xs text-neutral-500">Analisando o deck…</p>
+              <p className="text-xs text-neutral-500">
+                {request.tone === 'short' ? 'Gerando versão curta…' : 'Analisando o deck…'}
+              </p>
             </div>
           )}
 
@@ -146,12 +270,59 @@ export function PlaybookModal({ open, entries, onClose }: PlaybookModalProps) {
                 </Section>
               )}
 
+              {playbook.searchTargets.length > 0 && (
+                <Section title="O que buscar">
+                  <ul className="space-y-1.5">
+                    {playbook.searchTargets.map((target) => (
+                      <li key={target.card} className="text-xs text-neutral-300">
+                        <span className="font-semibold text-neutral-200">{target.card}</span>
+                        <span className="text-neutral-500"> → </span>
+                        {target.get.join(', ')}
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
+              )}
+
               {playbook.prizeMap.length > 0 && (
                 <Section title="Mapa de prêmios">
                   <ul className="space-y-1">
                     {playbook.prizeMap.map((item, index) => (
                       <li key={index} className="text-xs leading-relaxed text-neutral-300">
                         • {item}
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
+              )}
+
+              {(playbook.strategy.ahead || playbook.strategy.behind) && (
+                <Section title="Plano A / Plano B">
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-2">
+                      <p className="text-[10px] font-semibold uppercase text-emerald-300">Na frente</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-neutral-300">
+                        {playbook.strategy.ahead || '—'}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2">
+                      <p className="text-[10px] font-semibold uppercase text-amber-300">Atrás</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-neutral-300">
+                        {playbook.strategy.behind || '—'}
+                      </p>
+                    </div>
+                  </div>
+                </Section>
+              )}
+
+              {playbook.matchups.length > 0 && (
+                <Section title="Matchups (genéricos)">
+                  <ul className="space-y-1.5">
+                    {playbook.matchups.map((matchup) => (
+                      <li key={matchup.archetype} className="text-xs text-neutral-300">
+                        <span className="font-semibold text-neutral-200">{matchup.archetype}</span>
+                        <span className="text-neutral-500"> — </span>
+                        {matchup.approach}
                       </li>
                     ))}
                   </ul>

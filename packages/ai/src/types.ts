@@ -18,16 +18,22 @@ export interface CoachSummary {
   evolution: Array<{ root: string; chain: Array<{ name: string; qty: number }> }>;
 }
 
+export type PlaybookTone = 'short' | 'tactical';
+
 export interface CoachInput {
   cards: CoachCard[];
   summary: CoachSummary;
+  tone: PlaybookTone;
 }
 
 export interface Playbook {
   gameplan: string;
   turns: Array<{ turn: number; goal: string }>;
   mulligan: string;
+  searchTargets: Array<{ card: string; get: string[] }>;
   prizeMap: string[];
+  strategy: { ahead: string; behind: string };
+  matchups: Array<{ archetype: string; approach: string }>;
   combos: Array<{ name: string; steps: string[] }>;
   commonMistakes: string[];
   keyCards: Array<{ name: string; why: string }>;

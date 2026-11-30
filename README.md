@@ -36,10 +36,13 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
 **Fase 4 — copiloto (DeepSeek)** (concluída)
 
 - Botão **Playbook** (habilitado com 60 cartas) gera: gameplan, sequência de turnos,
-  mulligan, mapa de prêmios, combos, cartas-chave e erros comuns.
+  mulligan, **o que buscar** (busca → alvos), mapa de prêmios, **plano A/B** (na frente /
+  atrás), **matchups genéricos**, combos, cartas-chave e erros comuns.
+- **Tons**: `Curto` (respostas de 1 frase, listas menores) e `Tático` (detalhado).
+  Botões de **regenerar** (ignora o cache) e **copiar** o playbook em texto.
 - Prompt *grounded*: as 60 cartas com textos reais + estatísticas do relatório.
-  Cartas inventadas pela IA são descartadas (`keyCards` validado contra o deck).
-- JSON mode + validação + cache por hash do deck (12h).
+  Nomes inventados são descartados (`keyCards` e `searchTargets` validados contra o deck).
+- JSON mode + validação + cache por hash do deck **e do tom** (12h).
 - Sem chave configurada, a UI explica exatamente como configurar.
 
 Próximo: Fase 3 (meta via Limitless) e Fase 5 (overlay, depende do PC de jogo).
@@ -60,7 +63,7 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 59 testes
+npm test            # 60 testes
 npm run typecheck
 npm run build
 ```

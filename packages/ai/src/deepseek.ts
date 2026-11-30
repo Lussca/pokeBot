@@ -39,6 +39,43 @@ export function normalizePlaybook(parsed: unknown, input: CoachInput): Playbook 
   const deckNames = new Set(
     input.cards.map((card) => card.name.toLowerCase()),
   );
+  const isInDeck = (name: string): boolean => deckNames.has(name.toLowerCase());
+
+  const searchTargets = Array.isArray(raw['searchTargets'])
+    ? raw['searchTargets']
+        .map((item) => {
+          const record = item as Record<string, unknown>;
+          const card = asString(record['card']);
+          if (card === '' || !isInDeck(card)) return null;
+          const get = asStringList(record['get'], 6).filter(isInDeck);
+          if (get.length === 0) return null;
+          return { card, get };
+        })
+        .filter((item): item is { card: string; get: string[] } => item !== null)
+        .slice(0, 5)
+    : [];
+
+  const strategyRecord =
+    typeof raw['strategy'] === 'object' && raw['strategy'] !== null
+      ? (raw['strategy'] as Record<string, unknown>)
+      : {};
+  const strategy = {
+    ahead: asString(strategyRecord['ahead']),
+    behind: asString(strategyRecord['behind']),
+  };
+
+  const matchups = Array.isArray(raw['matchups'])
+    ? raw['matchups']
+        .map((item) => {
+          const record = item as Record<string, unknown>;
+          const archetype = asString(record['archetype']);
+          const approach = asString(record['approach']);
+          if (archetype === '' || approach === '') return null;
+          return { archetype, approach };
+        })
+        .filter((item): item is { archetype: string; approach: string } => item !== null)
+        .slice(0, 5)
+    : [];
 
   const turns = Array.isArray(raw['turns'])
     ? raw['turns']
@@ -85,7 +122,10 @@ export function normalizePlaybook(parsed: unknown, input: CoachInput): Playbook 
     gameplan,
     turns,
     mulligan: asString(raw['mulligan']),
+    searchTargets,
     prizeMap: asStringList(raw['prizeMap'], 8),
+    strategy,
+    matchups,
     combos,
     commonMistakes: asStringList(raw['commonMistakes'], 8),
     keyCards,
@@ -120,7 +160,7 @@ export async function generatePlaybook(
         messages: buildMessages(input),
         response_format: { type: 'json_object' },
         temperature: 0.3,
-        max_tokens: 1600,
+        max_tokens: input.tone === 'short' ? 900 : 1800,
       }),
       signal: timeout,
     });

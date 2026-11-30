@@ -5,6 +5,7 @@ import { buildMessages } from './prompt.ts';
 import type { CoachInput } from './types.ts';
 
 const input: CoachInput = {
+  tone: 'tactical',
   cards: [
     { name: 'Talonflame ex', qty: 4, category: 'pokemon', text: 'Lunge Out. Frozen Wood 120.' },
     { name: 'Mega Rayquaza ex', qty: 3, category: 'pokemon', text: 'Dragon Ascent.' },
@@ -32,6 +33,12 @@ test('prompt contém todas as cartas e as estatísticas', () => {
   for (const card of input.cards) assert.ok(user.includes(card.name), `faltou ${card.name}`);
   assert.match(user, /75\.0%/);
   assert.match(user, /sem recuperação do descarte/);
+  assert.match(user, /Tom: TÁTICO/);
+});
+
+test('tom curto muda as instruções', () => {
+  const messages = buildMessages({ ...input, tone: 'short' });
+  assert.match(messages[1]?.content ?? '', /Tom: CURTO/);
 });
 
 test('normaliza o playbook e descarta carta inventada', () => {
@@ -43,7 +50,13 @@ test('normaliza o playbook e descarta carta inventada', () => {
         { turn: 'x', goal: 'inválido' },
       ],
       mulligan: 'Manter mãos com 2 Básicos.',
+      searchTargets: [
+        { card: 'Ultra Ball', get: ['Talonflame ex', 'Carta Inventada'] },
+        { card: 'Carta Inventada', get: ['Talonflame ex'] },
+      ],
       prizeMap: ['Priorizar alvos de 2 prêmios.'],
+      strategy: { ahead: 'Feche com o atacante principal.', behind: 'Use Ultra Ball para achar energia.' },
+      matchups: [{ archetype: 'decks rápidos', approach: 'Priorize o atacante de 1 energia.' }],
       combos: [{ name: 'Gust + ataque', steps: ['Usar Boss', 'Atacar'] }],
       commonMistakes: ['Esquecer a habilidade.'],
       keyCards: [
@@ -60,6 +73,10 @@ test('normaliza o playbook e descarta carta inventada', () => {
   assert.equal(playbook.keyCards.length, 1);
   assert.equal(playbook.keyCards[0]?.name, 'Talonflame ex');
   assert.equal(playbook.combos[0]?.steps.length, 2);
+  assert.equal(playbook.searchTargets.length, 1);
+  assert.deepEqual(playbook.searchTargets[0]?.get, ['Talonflame ex']);
+  assert.equal(playbook.strategy.ahead.startsWith('Feche'), true);
+  assert.equal(playbook.matchups[0]?.archetype, 'decks rápidos');
 });
 
 test('rejeita resposta sem gameplan', () => {
