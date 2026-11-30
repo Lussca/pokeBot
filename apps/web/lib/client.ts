@@ -1,4 +1,4 @@
-import type { AnalyzeResponse, DeckEntryInput, SearchResponse } from './types';
+import type { AnalyzeResponse, DeckEntryInput, Printing, SearchResponse } from './types';
 
 export async function searchCardsApi(
   params: Record<string, string | number | undefined>,
@@ -25,4 +25,14 @@ export async function analyzeApi(
   });
   if (!response.ok) throw new Error(`Análise falhou (${response.status})`);
   return (await response.json()) as AnalyzeResponse;
+}
+
+export async function fetchPrintingsApi(
+  name: string,
+  signal?: AbortSignal,
+): Promise<Printing[]> {
+  const response = await fetch(`/api/printings?name=${encodeURIComponent(name)}`, { signal });
+  if (!response.ok) throw new Error(`Impressões falharam (${response.status})`);
+  const data = (await response.json()) as { items: Printing[] };
+  return data.items;
 }

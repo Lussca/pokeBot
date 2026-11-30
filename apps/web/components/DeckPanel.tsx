@@ -8,6 +8,7 @@ interface DeckPanelProps {
   busy: boolean;
   onChangeQty: (index: number, delta: number) => void;
   onRemove: (index: number) => void;
+  onPickPrinting: (index: number) => void;
   onClear: () => void;
   onOpenIo: (mode: 'import' | 'export') => void;
 }
@@ -30,6 +31,7 @@ export function DeckPanel({
   busy,
   onChangeQty,
   onRemove,
+  onPickPrinting,
   onClear,
   onOpenIo,
 }: DeckPanelProps) {
@@ -143,11 +145,19 @@ export function DeckPanel({
                         >
                           {entry.name}
                         </p>
-                        <p className="truncate text-[10px] text-neutral-500">
-                          {view?.setCode ?? entry.setCode ?? '—'} {view?.localId ?? entry.localId ?? ''}
-                          {overCopies && <span className="ml-1 text-amber-400">· +4</span>}
-                          {unresolved && <span className="ml-1 text-red-400">· não encontrada</span>}
-                        </p>
+                        <div className="flex items-center gap-1 text-[10px] text-neutral-500">
+                          <button
+                            type="button"
+                            onClick={() => onPickPrinting(index)}
+                            title="Escolher impressão"
+                            className="truncate underline decoration-neutral-600 decoration-dotted underline-offset-2 transition hover:text-neutral-300"
+                          >
+                            {view?.setCode ?? entry.setCode ?? '—'}{' '}
+                            {view?.localId ?? entry.localId ?? ''}
+                          </button>
+                          {overCopies && <span className="text-amber-400">· +4</span>}
+                          {unresolved && <span className="text-red-400">· não encontrada</span>}
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-1">

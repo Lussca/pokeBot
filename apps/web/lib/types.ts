@@ -22,6 +22,22 @@ export interface SearchResponse {
   total: number;
 }
 
+export interface Printing {
+  id: string;
+  name: string;
+  image: string | null;
+  setCode: string | null;
+  localId: string | null;
+  setName: string | null;
+  category: Category;
+  regulationMark: string | null;
+  standard: boolean;
+  standardInferred: boolean;
+  rarity: string | null;
+  usd: number | null;
+  eur: number | null;
+}
+
 export interface DeckEntryInput {
   qty: number;
   name: string;
@@ -73,6 +89,7 @@ export interface ReportView {
     top: Array<{ name: string; currency: string; unit: number; qty: number }>;
   };
   suggestions: Array<{
+    entryIndex: number;
     name: string;
     fromSet: string | null;
     fromId: string | null;

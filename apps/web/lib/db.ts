@@ -119,3 +119,52 @@ export function searchCards(filters: SearchFilters): { items: CardRow[]; total: 
 export function imageUrl(base: string | null, size: 'low' | 'high' = 'low'): string | null {
   return base ? `${base}/${size}.webp` : null;
 }
+
+export interface PrintingRow {
+  id: string;
+  name: string;
+  imageBase: string | null;
+  setCode: string | null;
+  localId: string | null;
+  setName: string | null;
+  category: 'pokemon' | 'trainer' | 'energy';
+  regulationMark: string | null;
+  standard: boolean;
+  standardInferred: boolean;
+  rarity: string | null;
+  usd: number | null;
+  eur: number | null;
+}
+
+/** Todas as impressões de uma carta, com a impressão mais recente/legal primeiro. */
+export function listPrintings(name: string): PrintingRow[] {
+  const rows = db()
+    .prepare(
+      `SELECT c.id, c.name, c.image_base, c.set_code, c.local_id, c.set_name, c.category,
+              c.regulation_mark, c.standard, c.standard_inferred, c.rarity,
+              (SELECT MIN(p.trend) FROM card_prices p
+                WHERE p.card_id = c.id AND p.source = 'tcgplayer' AND p.trend IS NOT NULL) AS usd,
+              (SELECT MIN(p.trend) FROM card_prices p
+                WHERE p.card_id = c.id AND p.source = 'cardmarket' AND p.trend IS NOT NULL) AS eur
+         FROM cards c
+        WHERE c.name = ? COLLATE NOCASE
+        ORDER BY c.standard DESC, c.regulation_mark DESC, c.set_code, c.local_id`,
+    )
+    .all(name) as Array<Record<string, unknown>>;
+
+  return rows.map((row) => ({
+    id: String(row['id']),
+    name: String(row['name']),
+    imageBase: row['image_base'] ? String(row['image_base']) : null,
+    setCode: row['set_code'] ? String(row['set_code']) : null,
+    localId: row['local_id'] ? String(row['local_id']) : null,
+    setName: row['set_name'] ? String(row['set_name']) : null,
+    category: String(row['category']) as PrintingRow['category'],
+    regulationMark: row['regulation_mark'] ? String(row['regulation_mark']) : null,
+    standard: Number(row['standard']) === 1,
+    standardInferred: Number(row['standard_inferred']) === 1,
+    rarity: row['rarity'] ? String(row['rarity']) : null,
+    usd: row['usd'] === null ? null : Number(row['usd']),
+    eur: row['eur'] === null ? null : Number(row['eur']),
+  }));
+}

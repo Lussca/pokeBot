@@ -28,6 +28,10 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
 - Next 16 + React 19 + Tailwind 4 em `apps/web`.
 - Busca com filtros (categoria, estágio, tipo de treinador, Standard), grid com imagens.
 - Deck com contadores, preço por carta, limites visuais e remoção rápida.
+- **Seletor de impressão**: escolha a edição (set, marca, preço) na busca ou clicando
+  no código da carta dentro do deck.
+- **Corrigir impressões**: quando uma carta está fora do Standard mas tem outra
+  impressão legal, um botão aplica a troca em todas de uma vez.
 - Análise em tempo real (debounce de 300 ms) com painel de consistência e preço.
 - Import/export no formato do PTCGL e persistência em `localStorage`.
 
@@ -69,8 +73,8 @@ Variáveis de ambiente:
 ```
 apps/
 └─ web/         builder (Next 16, App Router)
-   ├─ app/       page, layout, api/cards, api/analyze
-   ├─ components  SearchPanel, DeckPanel, AnalysisPanel, DeckIoModal, Builder
+   ├─ app/       page, layout, api/cards, api/analyze, api/printings
+   ├─ components  SearchPanel, DeckPanel, AnalysisPanel, DeckIoModal, PrintingPicker, Builder
    └─ lib/        db (SQLite), client (fetch), export (PTCGL), types
 
 packages/

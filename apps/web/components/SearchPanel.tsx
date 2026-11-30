@@ -6,6 +6,7 @@ import type { Category, SearchCard } from '@/lib/types';
 
 interface SearchPanelProps {
   onAdd: (card: SearchCard) => void;
+  onPickPrinting: (card: SearchCard) => void;
   deckCounts: Record<string, number>;
 }
 
@@ -50,52 +51,65 @@ function CardTile({
   card,
   qty,
   onAdd,
+  onPickPrinting,
 }: {
   card: SearchCard;
   qty: number;
   onAdd: (card: SearchCard) => void;
+  onPickPrinting: (card: SearchCard) => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={() => onAdd(card)}
-      title={`${card.name} · ${card.setCode ?? ''} ${card.localId ?? ''}`}
-      className="group relative flex flex-col overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 text-left transition hover:border-emerald-500/60 hover:shadow-lg hover:shadow-emerald-500/5"
-    >
-      <div className="relative aspect-[5/7] w-full bg-neutral-900">
-        {card.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={card.image}
-            alt={card.name}
-            loading="lazy"
-            className="h-full w-full object-contain"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center px-2 text-center text-[11px] text-neutral-500">
-            {card.name}
-          </div>
-        )}
-        {qty > 0 && (
-          <span className="absolute right-1 top-1 rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold text-neutral-950">
-            {qty}
+    <div className="group relative overflow-hidden rounded-lg border border-neutral-800 bg-neutral-950 transition hover:border-emerald-500/60 hover:shadow-lg hover:shadow-emerald-500/5">
+      <button
+        type="button"
+        onClick={() => onAdd(card)}
+        title={`${card.name} · ${card.setCode ?? ''} ${card.localId ?? ''}`}
+        className="flex w-full flex-col text-left"
+      >
+        <div className="relative aspect-[5/7] w-full bg-neutral-900">
+          {card.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={card.image}
+              alt={card.name}
+              loading="lazy"
+              className="h-full w-full object-contain"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center px-2 text-center text-[11px] text-neutral-500">
+              {card.name}
+            </div>
+          )}
+          {qty > 0 && (
+            <span className="absolute right-1 top-1 rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold text-neutral-950">
+              {qty}
+            </span>
+          )}
+          <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 text-[10px] text-neutral-300">
+            {card.setCode ?? '—'} {card.localId ?? ''}
           </span>
-        )}
-        <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1 py-0.5 text-[10px] text-neutral-300">
-          {card.setCode ?? '—'} {card.localId ?? ''}
-        </span>
-      </div>
-      <div className="flex flex-col gap-0.5 p-1.5">
-        <span className="truncate text-[11px] font-medium text-neutral-200">{card.name}</span>
-        <span className="text-[10px] text-neutral-500">
-          {card.trainerType ?? card.stage ?? card.category} · {money(card.usd)}
-        </span>
-      </div>
-    </button>
+        </div>
+        <div className="flex flex-col gap-0.5 p-1.5">
+          <span className="truncate text-[11px] font-medium text-neutral-200">{card.name}</span>
+          <span className="text-[10px] text-neutral-500">
+            {card.trainerType ?? card.stage ?? card.category} · {money(card.usd)}
+          </span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onPickPrinting(card)}
+        title="Escolher impressão"
+        className="absolute left-1 top-1 rounded bg-black/75 px-1.5 py-0.5 text-[10px] text-neutral-300 opacity-0 transition hover:text-emerald-300 group-hover:opacity-100"
+      >
+        edições{card.printings > 1 ? ` ${card.printings}` : ''}
+      </button>
+    </div>
   );
 }
 
-export function SearchPanel({ onAdd, deckCounts }: SearchPanelProps) {
+export function SearchPanel({ onAdd, onPickPrinting, deckCounts }: SearchPanelProps) {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<'' | Category>('');
   const [stage, setStage] = useState('');
@@ -263,6 +277,7 @@ export function SearchPanel({ onAdd, deckCounts }: SearchPanelProps) {
               card={card}
               qty={deckCounts[card.name.toLowerCase()] ?? 0}
               onAdd={onAdd}
+              onPickPrinting={onPickPrinting}
             />
           ))}
         </div>

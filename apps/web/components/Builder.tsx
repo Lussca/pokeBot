@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnalysisPanel } from './AnalysisPanel';
 import { DeckIoModal } from './DeckIoModal';
 import { DeckPanel } from './DeckPanel';
+import { PrintingPicker } from './PrintingPicker';
 import { SearchPanel } from './SearchPanel';
 import { analyzeApi } from '@/lib/client';
 import { toPtcgl } from '@/lib/export';
 import type {
   AnalyzeResponse,
   DeckEntryInput,
+  Printing,
   ResolvedCardView,
   SearchCard,
 } from '@/lib/types';
@@ -25,6 +27,11 @@ export function Builder() {
     open: false,
     mode: 'import',
   });
+  const [picker, setPicker] = useState<{
+    open: boolean;
+    name: string | null;
+    entryIndex: number | null;
+  }>({ open: false, name: null, entryIndex: null });
 
   useEffect(() => {
     try {
@@ -149,6 +156,89 @@ export function Builder() {
     return map;
   }, [analysis]);
 
+  const openPickerForSearch = useCallback((card: SearchCard) => {
+    setPicker({ open: true, name: card.name, entryIndex: null });
+  }, []);
+
+  const openPickerForEntry = useCallback(
+    (index: number) => {
+      const entry = entries[index];
+      if (!entry) return;
+      const resolved = viewsByName[entry.name.toLowerCase()]?.name ?? entry.name;
+      setPicker({ open: true, name: resolved, entryIndex: index });
+    },
+    [entries, viewsByName],
+  );
+
+  const applyPrinting = useCallback(
+    (printing: Printing) => {
+      const index = picker.entryIndex;
+      setPicker({ open: false, name: null, entryIndex: null });
+
+      if (index !== null) {
+        setEntries((previous) =>
+          previous.map((entry, position) =>
+            position === index
+              ? {
+                  ...entry,
+                  name: printing.name,
+                  setCode: printing.setCode,
+                  localId: printing.localId,
+                }
+              : entry,
+          ),
+        );
+        return;
+      }
+
+      setEntries((previous) => {
+        const target = printing.name.toLowerCase();
+        const position = previous.findIndex((entry) => {
+          const resolved = viewsByName[entry.name.toLowerCase()]?.name ?? entry.name;
+          return resolved.toLowerCase() === target;
+        });
+
+        if (position >= 0) {
+          const next = [...previous];
+          const current = next[position];
+          if (!current) return previous;
+          next[position] = {
+            ...current,
+            qty: Math.min(current.qty + 1, 99),
+            setCode: printing.setCode,
+            localId: printing.localId,
+          };
+          return next;
+        }
+
+        return [
+          ...previous,
+          {
+            qty: 1,
+            name: printing.name,
+            setCode: printing.setCode,
+            localId: printing.localId,
+            section: printing.category,
+          },
+        ];
+      });
+    },
+    [picker.entryIndex, viewsByName],
+  );
+
+  const fixPrintings = useCallback(() => {
+    const suggestions = analysis?.report.suggestions ?? [];
+    if (suggestions.length === 0) return;
+    setEntries((previous) =>
+      previous.map((entry, index) => {
+        const suggestion = suggestions.find((item) => item.entryIndex === index);
+        return suggestion
+          ? { ...entry, setCode: suggestion.toSet, localId: suggestion.toId }
+          : entry;
+      }),
+    );
+  }, [analysis]);
+
   const deckCounts = useMemo(() => {
     const map: Record<string, number> = {};
     for (const entry of entries) {
@@ -214,17 +304,18 @@ export function Builder() {
       </header>
 
       <main className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[1.1fr_1fr_0.85fr] lg:overflow-hidden">
-        <SearchPanel onAdd={addCard} deckCounts={deckCounts} />
+        <SearchPanel onAdd={addCard} onPickPrinting={openPickerForSearch} deckCounts={deckCounts} />
         <DeckPanel
           entries={entries}
           views={viewsByName}
           busy={busy}
           onChangeQty={changeQty}
           onRemove={removeAt}
+          onPickPrinting={openPickerForEntry}
           onClear={clear}
           onOpenIo={(mode) => setIo({ open: true, mode })}
         />
-        <AnalysisPanel analysis={analysis} busy={busy} />
+        <AnalysisPanel analysis={analysis} busy={busy} onFixPrintings={fixPrintings} />
       </main>
 
       <DeckIoModal
@@ -233,6 +324,21 @@ export function Builder() {
         exportText={exportText}
         onClose={() => setIo((current) => ({ ...current, open: false }))}
         onImported={handleImported}
+      />
+
+      <PrintingPicker
+        open={picker.open}
+        cardName={picker.name}
+        current={
+          picker.entryIndex !== null
+            ? {
+                setCode: entries[picker.entryIndex]?.setCode ?? null,
+                localId: entries[picker.entryIndex]?.localId ?? null,
+              }
+            : null
+        }
+        onClose={() => setPicker((current) => ({ ...current, open: false }))}
+        onSelect={applyPrinting}
       />
     </div>
   );
