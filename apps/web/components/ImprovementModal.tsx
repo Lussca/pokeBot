@@ -67,6 +67,7 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
   const [data, setData] = useState<ImproveResponse | null>(null);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     if (!open) return;
@@ -82,6 +83,7 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
     improveApi(entries, { refresh }, controller.signal)
       .then((result) => {
         setData(result);
+        setSelected(new Set(result.plan.swaps.map((_, index) => index)));
       })
       .catch((caught: unknown) => {
         if (controller.signal.aborted) return;
@@ -102,6 +104,24 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
   function regenerate(): void {
     refreshRef.current = true;
     setNonce((current) => current + 1);
+  }
+
+  function toggleSwap(index: number): void {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
+      return next;
+    });
+  }
+
+  function toggleAll(): void {
+    if (!data) return;
+    setSelected((current) =>
+      current.size === data.plan.swaps.length
+        ? new Set()
+        : new Set(data.plan.swaps.map((_, index) => index)),
+    );
   }
 
   async function copy(): Promise<void> {
@@ -139,17 +159,17 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
             <button
               type="button"
               onClick={() => {
-                if (!data || data.plan.swaps.length === 0) return;
-                const total = data.plan.swaps.length;
+                if (!data || selected.size === 0) return;
+                const swaps = data.plan.swaps.filter((_, index) => selected.has(index));
                 const confirmed = window.confirm(
-                  `Aplicar ${total} troca(s) ao deck? Você poderá desfazer em seguida.`,
+                  `Aplicar ${swaps.length} troca(s) ao deck? Você poderá desfazer em seguida.`,
                 );
-                if (confirmed) onApply(data.plan.swaps);
+                if (confirmed) onApply(swaps);
               }}
-              disabled={!data || data.plan.swaps.length === 0}
+              disabled={!data || selected.size === 0}
               className="rounded-md bg-emerald-500 px-2 py-1 text-[11px] font-semibold text-neutral-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-600"
             >
-              Aplicar
+              Aplicar{selected.size > 0 ? ` (${selected.size})` : ''}
             </button>
             <button
               type="button"
@@ -246,29 +266,58 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
                     A IA não propôs trocas — o deck já está alinhado com o arquétipo.
                   </p>
                 ) : (
-                  <ul className="space-y-2">
-                    {data.plan.swaps.map((swap, index) => (
-                      <li
-                        key={`${swap.out.name}-${index}`}
-                        className="rounded-lg border border-neutral-800 bg-neutral-950/60 p-2"
+                  <>
+                    <div className="mb-2 flex items-center justify-between text-[10px] text-neutral-500">
+                      <span>Selecione as que quer aplicar</span>
+                      <button
+                        type="button"
+                        onClick={toggleAll}
+                        className="underline decoration-dotted underline-offset-2 transition hover:text-neutral-200"
                       >
-                        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                          <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-red-300">
-                            − {swap.out.qty}x {swap.out.name}
-                          </span>
-                          <span className="text-neutral-600">→</span>
-                          <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
-                            + {swap.in.qty}x {swap.in.name}
-                          </span>
-                        </div>
-                        {swap.why && (
-                          <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">
-                            {swap.why}
-                          </p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                        {selected.size === data.plan.swaps.length ? 'limpar' : 'todas'}
+                      </button>
+                    </div>
+                    <ul className="space-y-2">
+                      {data.plan.swaps.map((swap, index) => {
+                        const checked = selected.has(index);
+                        return (
+                          <li
+                            key={`${swap.out.name}-${index}`}
+                            className={`rounded-lg border p-2 transition ${
+                              checked
+                                ? 'border-emerald-500/40 bg-neutral-950/60'
+                                : 'border-neutral-800 bg-neutral-950/30 opacity-60'
+                            }`}
+                          >
+                            <label className="flex cursor-pointer items-start gap-2">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleSwap(index)}
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-emerald-500"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                  <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-red-300">
+                                    − {swap.out.qty}x {swap.out.name}
+                                  </span>
+                                  <span className="text-neutral-600">→</span>
+                                  <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">
+                                    + {swap.in.qty}x {swap.in.name}
+                                  </span>
+                                </div>
+                                {swap.why && (
+                                  <p className="mt-1 text-[11px] leading-relaxed text-neutral-400">
+                                    {swap.why}
+                                  </p>
+                                )}
+                              </div>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
                 )}
               </Section>
 
