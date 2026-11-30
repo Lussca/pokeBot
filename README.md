@@ -43,6 +43,8 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
 - Prompt *grounded*: as 60 cartas com textos reais + estatísticas do relatório.
   Nomes inventados são descartados (`keyCards` e `searchTargets` validados contra o deck).
 - JSON mode + validação + cache por hash do deck **e do tom** (12h).
+- **Resiliência**: parser tolera cerca markdown/texto ao redor e, se a resposta vier
+  incompleta (truncada), refaz a chamada com o dobro de tokens antes de falhar.
 - Sem chave configurada, a UI explica exatamente como configurar.
 
 Próximo: Fase 3 (meta via Limitless) e Fase 5 (overlay, depende do PC de jogo).
@@ -63,7 +65,7 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 60 testes
+npm test            # 62 testes
 npm run typecheck
 npm run build
 ```

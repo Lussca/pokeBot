@@ -139,61 +139,108 @@ export interface GenerateOptions {
   timeoutMs?: number;
 }
 
+/** Extrai JSON mesmo com cerca markdown ou texto ao redor. */
+export function extractJson(content: string): unknown {
+  let text = content.trim();
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence?.[1]) text = fence[1].trim();
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      return JSON.parse(text.slice(start, end + 1));
+    }
+    throw new Error('JSON inválido');
+  }
+}
+
+interface CompletionResult {
+  content: string;
+  finishReason: string | null;
+  usage?: PlaybookResult['usage'];
+}
+
 export async function generatePlaybook(
   input: CoachInput,
   options: GenerateOptions,
 ): Promise<PlaybookResult> {
   const baseUrl = (options.baseUrl ?? DEFAULT_BASE).replace(/\/+$/, '');
   const model = options.model ?? DEFAULT_MODEL;
-  const timeout = AbortSignal.timeout(options.timeoutMs ?? 30_000);
+  const baseTokens = input.tone === 'short' ? 1400 : 2800;
 
-  let response: Response;
-  try {
-    response = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${options.apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: buildMessages(input),
-        response_format: { type: 'json_object' },
-        temperature: 0.3,
-        max_tokens: input.tone === 'short' ? 900 : 1800,
-      }),
-      signal: timeout,
-    });
-  } catch (error) {
-    if (error instanceof Error && error.name === 'TimeoutError') {
-      throw new DeepSeekError('A IA demorou demais para responder.', 504);
+  const call = async (maxTokens: number): Promise<CompletionResult> => {
+    const timeout = AbortSignal.timeout(options.timeoutMs ?? 45_000);
+
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${options.apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: buildMessages(input),
+          response_format: { type: 'json_object' },
+          temperature: 0.2,
+          max_tokens: maxTokens,
+        }),
+        signal: timeout,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === 'TimeoutError') {
+        throw new DeepSeekError('A IA demorou demais para responder.', 504);
+      }
+      throw new DeepSeekError('Falha de rede ao chamar a DeepSeek.', 502);
     }
-    throw new DeepSeekError('Falha de rede ao chamar a DeepSeek.', 502);
-  }
 
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    const message =
-      response.status === 401
-        ? 'Chave da DeepSeek inválida.'
-        : `DeepSeek respondeu ${response.status}.`;
-    throw new DeepSeekError(`${message} ${detail.slice(0, 200)}`.trim(), response.status === 401 ? 401 : 502);
-  }
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      const message =
+        response.status === 401
+          ? 'Chave da DeepSeek inválida.'
+          : `DeepSeek respondeu ${response.status}.`;
+      throw new DeepSeekError(
+        `${message} ${detail.slice(0, 200)}`.trim(),
+        response.status === 401 ? 401 : 502,
+      );
+    }
 
-  const data = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-    usage?: PlaybookResult['usage'];
+    const data = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
+      usage?: PlaybookResult['usage'];
+    };
+
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) throw new DeepSeekError('Resposta vazia da DeepSeek.', 502);
+
+    return {
+      content,
+      finishReason: data.choices?.[0]?.finish_reason ?? null,
+      usage: data.usage,
+    };
   };
 
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new DeepSeekError('Resposta vazia da DeepSeek.', 502);
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    throw new DeepSeekError('A IA não retornou JSON válido.', 502);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    // na segunda tentativa, dobra o limite de tokens
+    const result = await call(baseTokens * (attempt + 1));
+    try {
+      const parsed = extractJson(result.content);
+      return { playbook: normalizePlaybook(parsed, input), usage: result.usage };
+    } catch {
+      console.warn(
+        `[ai] resposta inválida (tentativa ${attempt + 1}, finish=${result.finishReason}):`,
+        result.content.replace(/\s+/g, ' ').slice(0, 240),
+      );
+    }
   }
 
-  return { playbook: normalizePlaybook(parsed, input), usage: data.usage };
+  throw new DeepSeekError(
+    'A IA retornou uma resposta incompleta. Tente novamente ou use o tom Curto.',
+    502,
+  );
 }

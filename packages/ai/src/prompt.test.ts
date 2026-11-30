@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizePlaybook } from './deepseek.ts';
+import { extractJson, normalizePlaybook } from './deepseek.ts';
 import { buildMessages } from './prompt.ts';
 import type { CoachInput } from './types.ts';
 
@@ -81,4 +81,14 @@ test('normaliza o playbook e descarta carta inventada', () => {
 
 test('rejeita resposta sem gameplan', () => {
   assert.throws(() => normalizePlaybook({ turns: [] }, input), /gameplan/);
+});
+
+test('extrai JSON com cerca markdown ou texto ao redor', () => {
+  assert.deepEqual(extractJson('```json\n{"a":1}\n```'), { a: 1 });
+  assert.deepEqual(extractJson('Segue o JSON:\n{"a":2}\nFim.'), { a: 2 });
+  assert.deepEqual(extractJson('  {"a":3}  '), { a: 3 });
+});
+
+test('extractJson falha quando não há JSON', () => {
+  assert.throws(() => extractJson('texto sem json'));
 });
