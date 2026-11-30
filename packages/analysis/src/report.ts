@@ -85,10 +85,26 @@ function buildEvolution(entries: readonly ResolvedEntry[]): EvolutionChain[] {
   );
 }
 
-function describeGaps(roleCounts: Record<string, number>, energy: number): string[] {
+const RECOVERY_PREFERENCE = [
+  'Night Stretcher',
+  'Energy Retrieval',
+  "Lana's Aid",
+  'Max Rod',
+  'Miracle Headset',
+];
+
+function describeGaps(
+  roleCounts: Record<string, number>,
+  energy: number,
+  recoveryExample?: string,
+): string[] {
   const gaps: string[] = [];
   if ((roleCounts['recovery'] ?? 0) === 0) {
-    gaps.push('sem recuperação do descarte (ex.: Super Rod) — perde recursos no late game');
+    gaps.push(
+      recoveryExample
+        ? `sem recuperação do descarte (ex.: ${recoveryExample}) — perde recursos no late game`
+        : 'sem recuperação do descarte — perde recursos no late game',
+    );
   }
   if ((roleCounts['gust'] ?? 0) === 0) {
     gaps.push('sem "gust" — não consegue forçar o alvo do oponente');
@@ -201,6 +217,10 @@ export function buildDeckReport(
 
   // Para cartas fora do formato, procura uma impressão legal do mesmo nome.
 
+  const recoveryExamples = store.examplesOfRole('recovery');
+  const recoveryExample =
+    RECOVERY_PREFERENCE.find((name) => recoveryExamples.includes(name)) ?? recoveryExamples[0];
+
   return {
     format: 'standard',
     counts,
@@ -213,7 +233,7 @@ export function buildDeckReport(
       pEnergyTurn2: hypergeometricAtLeast(1, total, energy, 9),
       keyCards,
     },
-    roles: { counts: roleCounts, gaps: describeGaps(roleCounts, energy) },
+    roles: { counts: roleCounts, gaps: describeGaps(roleCounts, energy, recoveryExample) },
     evolution: buildEvolution(entries),
     price,
     warnings: allWarnings,

@@ -84,6 +84,15 @@ const cards: CardRecord[] = [
     regulationMark: 'J',
   }),
   card({
+    id: 'stretcher',
+    name: 'Night Stretcher',
+    category: 'trainer',
+    stage: null,
+    trainerType: 'item',
+    setCode: 'SFA',
+    localId: '061',
+  }),
+  card({
     id: 'ancient',
     name: 'Ancient Trainer',
     category: 'trainer',
@@ -98,6 +107,7 @@ const cards: CardRecord[] = [
 const roles = new Map<string, string[]>([
   ['iono', ['draw']],
   ['acespec', ['gust']],
+  ['stretcher', ['recovery']],
 ]);
 
 const prices = new Map<string, PriceInfo[]>([
@@ -169,4 +179,9 @@ test('carta sem nenhuma impressão legal continua fora', () => {
   const list = parseDeckList('4 Ancient Trainer OLD 001');
   const { entries } = resolveDeckList(list, store);
   assert.equal(entries[0]?.card?.standard, false);
+});
+
+test('examplesOfRole lista apenas cartas Standard', () => {
+  assert.ok(store.examplesOfRole('recovery').includes('Night Stretcher'));
+  assert.deepEqual(store.examplesOfRole('inexistente'), []);
 });
