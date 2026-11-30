@@ -47,7 +47,12 @@ function buildWhere(filters: SearchFilters): { sql: string; params: SQLInputValu
   const clauses: string[] = [];
   const params: SQLInputValue[] = [];
 
-  if (filters.standardOnly !== false) clauses.push('c.standard = 1');
+  if (filters.standardOnly !== false) {
+    // Uma carta é legal se qualquer impressão dela for legal (reimpressão vale).
+    clauses.push(
+      '(c.standard = 1 OR c.name IN (SELECT name FROM cards WHERE standard = 1))',
+    );
+  }
   if (filters.q && filters.q.trim() !== '') {
     clauses.push("c.name LIKE ? ESCAPE '\\'");
     params.push(`%${escapeLike(filters.q.trim())}%`);

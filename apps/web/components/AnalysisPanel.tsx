@@ -5,7 +5,6 @@ import type { AnalyzeResponse } from '@/lib/types';
 interface AnalysisPanelProps {
   analysis: AnalyzeResponse | null;
   busy: boolean;
-  onFixPrintings: () => void;
 }
 
 function pct(value: number): string {
@@ -44,7 +43,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export function AnalysisPanel({ analysis, busy, onFixPrintings }: AnalysisPanelProps) {
+export function AnalysisPanel({ analysis, busy }: AnalysisPanelProps) {
   if (!analysis) {
     return (
       <section className="flex min-h-0 items-center justify-center overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/40 p-6">
@@ -96,28 +95,6 @@ export function AnalysisPanel({ analysis, busy, onFixPrintings }: AnalysisPanelP
               </li>
             ))}
           </ul>
-        )}
-        {report.suggestions.length > 0 && (
-          <div className="mt-2 space-y-1">
-            <button
-              type="button"
-              onClick={onFixPrintings}
-              className="w-full rounded-md border border-emerald-500/40 bg-emerald-500/10 py-1.5 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
-            >
-              Corrigir impressões ({report.suggestions.length})
-            </button>
-            <ul className="space-y-0.5">
-              {report.suggestions.map((suggestion) => (
-                <li
-                  key={`${suggestion.name}-${suggestion.entryIndex}`}
-                  className="text-[11px] text-emerald-400"
-                >
-                  ↻ {suggestion.name} {suggestion.fromSet} {suggestion.fromId} → usar{' '}
-                  {suggestion.toSet} {suggestion.toId}
-                </li>
-              ))}
-            </ul>
-          </div>
         )}
       </Section>
 

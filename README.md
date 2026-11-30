@@ -30,8 +30,6 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
 - Deck com contadores, preço por carta, limites visuais e remoção rápida.
 - **Seletor de impressão**: escolha a edição (set, marca, preço) na busca ou clicando
   no código da carta dentro do deck.
-- **Corrigir impressões**: quando uma carta está fora do Standard mas tem outra
-  impressão legal, um botão aplica a troca em todas de uma vez.
 - Análise em tempo real (debounce de 300 ms) com painel de consistência e preço.
 - Import/export no formato do PTCGL e persistência em `localStorage`.
 
@@ -53,7 +51,7 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 54 testes
+npm test            # 56 testes
 npm run typecheck
 npm run build
 ```
@@ -107,10 +105,11 @@ TypeScript roda direto no Node 24 nos pacotes; o app Next compila com SWC/Turbop
   (hoje H/I/J); e data de lançamento para expansões principais **sem marca**
   (ex.: Delta Reign `me06`, 06/11/2026). O relatório avisa quando a legalidade foi
   inferida. Sets promocionais/coleções não entram pela regra de data.
-- **A marca manda**: um set legal pode conter reprint com marca antiga. Ex.: o `Judge`
-  de Destined Rivals (`DRI 167/222`) tem marca G e não é Standard, embora o set seja.
-- Cartas fora do formato cujo nome tem outra impressão legal recebem sugestão de troca,
-  priorizando a marca mais recente (ex.: `Judge SVI 176 → usar POR 076`).
+- **Legalidade por carta, não por impressão**: uma carta é legal se qualquer impressão
+  tiver marca válida (H/I/J). Assim, o `Judge SVI 176` (marca G) é jogável porque existe
+  a reimpressão `POR 076` (marca J). O seletor de impressão mostra `Standard`,
+  `reimpressão` ou `fora` em cada edição, e a busca "Somente Standard" inclui todas as
+  impressões de uma carta legal.
 - ACE SPEC e Radiant são detectados pela `rarity` (`ACE SPEC Rare`, `Radiant Rare`),
   agregando por nome — reprints herdam a regra.
 - Preço do deck usa a **variante mais barata por fonte** (EUR e USD separados).

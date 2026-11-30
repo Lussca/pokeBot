@@ -53,7 +53,7 @@ export function cardInfoOf(card: CardRecord, store: CardStore): CardInfo {
     category: card.category,
     stage: card.stage,
     evolvesFrom: card.evolvesFrom,
-    standard: card.standard,
+    standard: card.standard || store.isNameLegal(card.name),
     standardInferred: card.standardInferred,
     setCode: card.setCode,
     localId: card.localId,

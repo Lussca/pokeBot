@@ -56,6 +56,8 @@ export function PrintingPicker({
 
   if (!open || !cardName) return null;
 
+  const nameLegal = items.some((printing) => printing.standard);
+
   const isCurrent = (printing: Printing): boolean =>
     current?.setCode === printing.setCode && current?.localId === printing.localId;
 
@@ -76,7 +78,7 @@ export function PrintingPicker({
           <div>
             <h2 className="text-sm font-semibold text-neutral-100">{cardName}</h2>
             <p className="text-[11px] text-neutral-500">
-              Escolha a edição — a marca de regulação define a legalidade.
+              Uma carta é legal se qualquer impressão tiver marca válida (H/I/J).
             </p>
           </div>
           <button
@@ -133,6 +135,13 @@ export function PrintingPicker({
                       {printing.standard ? (
                         <span className="rounded bg-emerald-500/15 px-1 text-[10px] text-emerald-300">
                           Standard
+                        </span>
+                      ) : nameLegal ? (
+                        <span
+                          className="rounded bg-amber-500/15 px-1 text-[10px] text-amber-300"
+                          title="Impressão com marca antiga, mas a carta é legal por causa de outra impressão."
+                        >
+                          reimpressão
                         </span>
                       ) : (
                         <span className="rounded bg-red-500/15 px-1 text-[10px] text-red-300">

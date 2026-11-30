@@ -88,14 +88,6 @@ export interface ReportView {
     usd: { total: number; missing: string[] };
     top: Array<{ name: string; currency: string; unit: number; qty: number }>;
   };
-  suggestions: Array<{
-    entryIndex: number;
-    name: string;
-    fromSet: string | null;
-    fromId: string | null;
-    toSet: string | null;
-    toId: string | null;
-  }>;
   warnings: string[];
 }
 

@@ -61,6 +61,38 @@ const cards: CardRecord[] = [
     setCode: 'TEF',
     localId: '157',
   }),
+  card({
+    id: 'judge-old',
+    name: 'Judge',
+    category: 'trainer',
+    stage: null,
+    trainerType: 'supporter',
+    setCode: 'SVI',
+    localId: '176',
+    standard: false,
+    regulationMark: 'G',
+  }),
+  card({
+    id: 'judge-new',
+    name: 'Judge',
+    category: 'trainer',
+    stage: null,
+    trainerType: 'supporter',
+    setCode: 'POR',
+    localId: '076',
+    standard: true,
+    regulationMark: 'J',
+  }),
+  card({
+    id: 'ancient',
+    name: 'Ancient Trainer',
+    category: 'trainer',
+    stage: null,
+    setCode: 'OLD',
+    localId: '001',
+    standard: false,
+    regulationMark: 'G',
+  }),
 ];
 
 const roles = new Map<string, string[]>([
@@ -124,4 +156,17 @@ test('avisa quando o total declarado não confere', () => {
   const list = parseDeckList('4 Iono PAL 185\nTotal Cards: 60');
   const { warnings } = resolveDeckList(list, store);
   assert.ok(warnings.some((warning) => warning.includes('Total declarado')));
+});
+
+test('impressão antiga é legal se outra impressão da carta é Standard', () => {
+  const list = parseDeckList('4 Judge SVI 176');
+  const { entries } = resolveDeckList(list, store);
+  assert.equal(entries[0]?.card?.id, 'judge-old');
+  assert.equal(entries[0]?.card?.standard, true);
+});
+
+test('carta sem nenhuma impressão legal continua fora', () => {
+  const list = parseDeckList('4 Ancient Trainer OLD 001');
+  const { entries } = resolveDeckList(list, store);
+  assert.equal(entries[0]?.card?.standard, false);
 });

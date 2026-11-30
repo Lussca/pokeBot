@@ -29,14 +29,6 @@ export interface DeckReport {
     usd: { total: number; missing: string[] };
     top: Array<{ name: string; currency: string; unit: number; qty: number }>;
   };
-  suggestions: Array<{
-    entryIndex: number;
-    name: string;
-    fromSet: string | null;
-    fromId: string | null;
-    toSet: string | null;
-    toId: string | null;
-  }>;
   warnings: string[];
 }
 
@@ -208,32 +200,6 @@ export function buildDeckReport(
   }
 
   // Para cartas fora do formato, procura uma impressão legal do mesmo nome.
-  const suggestions: DeckReport['suggestions'] = [];
-  const seenSuggestion = new Set<string>();
-  entries.forEach((entry, index) => {
-    if (!entry.card || entry.card.standard) return;
-    const key = normalizeCardName(entry.card.name);
-    if (seenSuggestion.has(key)) return;
-    const alternatives = store
-      .byName(entry.card.name)
-      .filter((card) => card.standard)
-      .sort(
-        (a, b) =>
-          (b.regulationMark?.charCodeAt(0) ?? 0) - (a.regulationMark?.charCodeAt(0) ?? 0),
-      );
-    if (alternatives.length === 0) return;
-    seenSuggestion.add(key);
-    const target = alternatives[0];
-    if (!target) return;
-    suggestions.push({
-      entryIndex: index,
-      name: entry.card.name,
-      fromSet: entry.card.setCode ?? null,
-      fromId: entry.card.localId ?? null,
-      toSet: target.setCode,
-      toId: target.localId,
-    });
-  });
 
   return {
     format: 'standard',
@@ -250,7 +216,6 @@ export function buildDeckReport(
     roles: { counts: roleCounts, gaps: describeGaps(roleCounts, energy) },
     evolution: buildEvolution(entries),
     price,
-    suggestions,
     warnings: allWarnings,
   };
 }

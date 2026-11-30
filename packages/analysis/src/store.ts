@@ -44,6 +44,8 @@ export interface CardStore {
   rolesOf(cardId: string): string[];
   pricesOf(cardId: string): PriceInfo[];
   flagsOf(card: CardRecord): CardFlags;
+  /** Uma carta é legal se qualquer impressão dela for legal (reimpressão vale). */
+  isNameLegal(name: string): boolean;
 }
 
 /** Compara números de coleção ignorando zeros à esquerda ("001" == "1"). */
@@ -68,6 +70,7 @@ export function createStore(
   const aceSpecNames = new Set<string>();
   const radiantNames = new Set<string>();
   const prismNames = new Set<string>();
+  const legalNames = new Set<string>();
 
   for (const card of cards) {
     byId.set(card.id, card);
@@ -78,6 +81,8 @@ export function createStore(
     const group = byName.get(key) ?? [];
     group.push(card);
     byName.set(key, group);
+
+    if (card.standard) legalNames.add(key);
 
     const rarity = card.rarity ?? '';
     if (rarity.includes('ACE SPEC')) aceSpecNames.add(key);
@@ -91,6 +96,7 @@ export function createStore(
     byName: (name) => byName.get(normalizeCardName(name)) ?? [],
     rolesOf: (cardId) => [...(rolesByCard.get(cardId) ?? [])],
     pricesOf: (cardId) => [...(pricesByCard.get(cardId) ?? [])],
+    isNameLegal: (name) => legalNames.has(normalizeCardName(name)),
     flagsOf: (card) => {
       const key = normalizeCardName(card.name);
       return {

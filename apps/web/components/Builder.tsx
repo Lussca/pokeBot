@@ -226,19 +226,6 @@ export function Builder() {
     [picker.entryIndex, viewsByName],
   );
 
-  const fixPrintings = useCallback(() => {
-    const suggestions = analysis?.report.suggestions ?? [];
-    if (suggestions.length === 0) return;
-    setEntries((previous) =>
-      previous.map((entry, index) => {
-        const suggestion = suggestions.find((item) => item.entryIndex === index);
-        return suggestion
-          ? { ...entry, setCode: suggestion.toSet, localId: suggestion.toId }
-          : entry;
-      }),
-    );
-  }, [analysis]);
-
   const deckCounts = useMemo(() => {
     const map: Record<string, number> = {};
     for (const entry of entries) {
@@ -315,7 +302,7 @@ export function Builder() {
           onClear={clear}
           onOpenIo={(mode) => setIo({ open: true, mode })}
         />
-        <AnalysisPanel analysis={analysis} busy={busy} onFixPrintings={fixPrintings} />
+        <AnalysisPanel analysis={analysis} busy={busy} />
       </main>
 
       <DeckIoModal
