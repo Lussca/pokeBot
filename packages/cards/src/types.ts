@@ -108,6 +108,7 @@ export type CardRole =
 export interface NormalizedCard {
   id: string;
   name: string;
+  namePt: string | null;
   localId: string | null;
   setId: string | null;
   setName: string | null;

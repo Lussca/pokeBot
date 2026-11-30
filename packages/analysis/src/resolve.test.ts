@@ -8,6 +8,7 @@ function card(overrides: Partial<CardRecord>): CardRecord {
   return {
     id: 'id',
     name: 'X',
+    namePt: null,
     category: 'pokemon',
     stage: 'basic',
     evolvesFrom: null,

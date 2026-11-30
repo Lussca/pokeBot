@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
-import { CONCURRENCY, getCard, getSet, listSets, mapPool } from './tcgdex.ts';
+import { CONCURRENCY, getCard, getPtSet, getSet, listSets, mapPool } from './tcgdex.ts';
+import type { SetDetail } from './types.ts';
 import { normalizeCard } from './normalize.ts';
 import { detectRoles } from './roles.ts';
 import { openDb, replaceCards, type IngestRow } from './db.ts';
@@ -50,6 +51,28 @@ async function main(): Promise<void> {
   const cardIds = [...briefs.keys()];
   console.log(`Cartas a baixar: ${cardIds.length}`);
 
+  // Nomes em português (a lista PT do set usa os mesmos ids das cartas).
+  const ptSets = await mapPool(
+    selected.map((set) => set.id),
+    6,
+    async (id): Promise<SetDetail> => {
+      try {
+        return await getPtSet(id);
+      } catch {
+        return { id, name: '', cards: [] };
+      }
+    },
+    logProgress('sets pt'),
+  );
+  process.stdout.write('\n');
+  const ptNames = new Map<string, string>();
+  for (const set of ptSets) {
+    for (const card of set.cards ?? []) {
+      if (card.name) ptNames.set(card.id, card.name);
+    }
+  }
+  console.log(`Nomes em pt-BR: ${ptNames.size}`);
+
   const raws = await mapPool(cardIds, CONCURRENCY, getCard, logProgress('cartas'));
   process.stdout.write('\n');
 
@@ -63,6 +86,7 @@ async function main(): Promise<void> {
     }
     try {
       const { card, prices } = normalizeCard(raw);
+      card.namePt = ptNames.get(card.id) ?? null;
       if (card.setId) {
         card.setCode = setCodes.get(card.setId) ?? null;
         card.releaseDate = setDates.get(card.setId) ?? null;

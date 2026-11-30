@@ -5,6 +5,7 @@ import type { CardCategory } from '@pokebot/rules';
 export interface CardRecord {
   id: string;
   name: string;
+  namePt: string | null;
   category: CardCategory;
   stage: string | null;
   evolvesFrom: string | null;
@@ -84,6 +85,7 @@ export function createStore(
   const byId = new Map<string, CardRecord>();
   const bySetLocal = new Map<string, CardRecord>();
   const byName = new Map<string, CardRecord[]>();
+  const byNamePt = new Map<string, CardRecord[]>();
 
   const aceSpecNames = new Set<string>();
   const radiantNames = new Set<string>();
@@ -100,6 +102,15 @@ export function createStore(
     const group = byName.get(key) ?? [];
     group.push(card);
     byName.set(key, group);
+
+    if (card.namePt) {
+      const keyPt = normalizeCardName(card.namePt);
+      if (keyPt !== key) {
+        const groupPt = byNamePt.get(keyPt) ?? [];
+        groupPt.push(card);
+        byNamePt.set(keyPt, groupPt);
+      }
+    }
 
     if (card.standard) legalNames.add(key);
 
@@ -120,7 +131,8 @@ export function createStore(
   return {
     byId: (id) => byId.get(id),
     bySetLocal: (setCode, localId) => bySetLocal.get(setLocalKey(setCode, localId)),
-    byName: (name) => byName.get(normalizeCardName(name)) ?? [],
+    byName: (name) =>
+      byName.get(normalizeCardName(name)) ?? byNamePt.get(normalizeCardName(name)) ?? [],
     rolesOf: (cardId) => [...(rolesByCard.get(cardId) ?? [])],
     pricesOf: (cardId) => [...(pricesByCard.get(cardId) ?? [])],
     isNameLegal: (name) => legalNames.has(normalizeCardName(name)),
@@ -140,6 +152,7 @@ export function createStore(
 interface CardRow {
   id: string;
   name: string;
+  name_pt: string | null;
   local_id: string | null;
   set_id: string | null;
   set_name: string | null;
@@ -164,7 +177,7 @@ export function openSqliteStore(file: string): CardStore {
 
   const cards: CardRecord[] = db
     .prepare(
-      `SELECT id, name, local_id, set_id, set_name, set_code, category, trainer_type,
+      `SELECT id, name, name_pt, local_id, set_id, set_name, set_code, category, trainer_type,
               energy_type, stage, evolves_from, standard, standard_inferred, expanded,
               rarity, hp, text, image_base, attacks
          FROM cards`,
@@ -175,6 +188,7 @@ export function openSqliteStore(file: string): CardStore {
       return {
         id: r.id,
         name: r.name,
+        namePt: r.name_pt,
         category: r.category,
         stage: r.stage,
         evolvesFrom: r.evolves_from,

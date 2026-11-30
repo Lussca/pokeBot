@@ -14,6 +14,7 @@ export interface SearchFilters {
 export interface CardRow {
   id: string;
   name: string;
+  namePt: string | null;
   imageBase: string | null;
   setCode: string | null;
   localId: string | null;
@@ -54,8 +55,9 @@ function buildWhere(filters: SearchFilters): { sql: string; params: SQLInputValu
     );
   }
   if (filters.q && filters.q.trim() !== '') {
-    clauses.push("c.name LIKE ? ESCAPE '\\'");
-    params.push(`%${escapeLike(filters.q.trim())}%`);
+    clauses.push("(c.name LIKE ? ESCAPE '\\' OR c.name_pt LIKE ? ESCAPE '\\')");
+    const pattern = `%${escapeLike(filters.q.trim())}%`;
+    params.push(pattern, pattern);
   }
   if (filters.category) {
     clauses.push('c.category = ?');
@@ -86,7 +88,7 @@ export function searchCards(filters: SearchFilters): { items: CardRow[]; total: 
   const rows = connection
     .prepare(
       `WITH filtered AS (
-         SELECT c.id, c.name, c.image_base, c.set_code, c.local_id, c.set_name, c.category,
+         SELECT c.id, c.name, c.name_pt, c.image_base, c.set_code, c.local_id, c.set_name, c.category,
                 c.trainer_type, c.stage, c.regulation_mark, c.standard,
                 (SELECT MIN(p.trend) FROM card_prices p
                   WHERE p.card_id = c.id AND p.source = 'tcgplayer' AND p.trend IS NOT NULL) AS usd,
@@ -104,6 +106,7 @@ export function searchCards(filters: SearchFilters): { items: CardRow[]; total: 
   const items: CardRow[] = rows.map((row) => ({
     id: String(row['id']),
     name: String(row['name']),
+    namePt: row['name_pt'] ? String(row['name_pt']) : null,
     imageBase: row['image_base'] ? String(row['image_base']) : null,
     setCode: row['set_code'] ? String(row['set_code']) : null,
     localId: row['local_id'] ? String(row['local_id']) : null,
@@ -128,6 +131,7 @@ export function imageUrl(base: string | null, size: 'low' | 'high' = 'low'): str
 export interface PrintingRow {
   id: string;
   name: string;
+  namePt: string | null;
   imageBase: string | null;
   setCode: string | null;
   localId: string | null;
@@ -149,21 +153,24 @@ export function listPrintings(name: string): PrintingRow[] {
 
   const rows = db()
     .prepare(
-      `SELECT c.id, c.name, c.image_base, c.set_code, c.local_id, c.set_name, c.category,
+      `SELECT c.id, c.name, c.name_pt, c.image_base, c.set_code, c.local_id, c.set_name, c.category,
               c.regulation_mark, c.standard, c.standard_inferred, c.rarity,
               (SELECT MIN(p.trend) FROM card_prices p
                 WHERE p.card_id = c.id AND p.source = 'tcgplayer' AND p.trend IS NOT NULL) AS usd,
               (SELECT MIN(p.trend) FROM card_prices p
                 WHERE p.card_id = c.id AND p.source = 'cardmarket' AND p.trend IS NOT NULL) AS eur
          FROM cards c
-        WHERE c.name = ? COLLATE NOCASE OR c.name = ? COLLATE NOCASE OR c.name = ? COLLATE NOCASE
+        WHERE c.name = ? COLLATE NOCASE OR c.name_pt = ? COLLATE NOCASE
+           OR c.name = ? COLLATE NOCASE OR c.name_pt = ? COLLATE NOCASE
+           OR c.name = ? COLLATE NOCASE OR c.name_pt = ? COLLATE NOCASE
         ORDER BY c.standard DESC, c.regulation_mark DESC, c.set_code, c.local_id`,
     )
-    .all(name, base, alias) as Array<Record<string, unknown>>;
+    .all(name, name, base, base, alias, alias) as Array<Record<string, unknown>>;
 
   return rows.map((row) => ({
     id: String(row['id']),
     name: String(row['name']),
+    namePt: row['name_pt'] ? String(row['name_pt']) : null,
     imageBase: row['image_base'] ? String(row['image_base']) : null,
     setCode: row['set_code'] ? String(row['set_code']) : null,
     localId: row['local_id'] ? String(row['local_id']) : null,

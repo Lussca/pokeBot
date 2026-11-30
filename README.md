@@ -148,6 +148,8 @@ TypeScript roda direto no Node 24 nos pacotes; o app Next compila com SWC/Turbop
 ## Notas sobre os dados
 
 - Sets do **Pokémon TCG Pocket** (`serie.id = tcgp`) são descartados na ingestão.
+- **Nomes em pt-BR**: importados das listas PT do TCGdex (`name_pt`). Busca, resolução de
+  listas e seletor de impressão aceitam inglês e português (ex.: Night Stretcher = Maca Noturna).
 - **Legalidade inferida**: a TCGdex demora a marcar sets recém-lançados. A legalidade
   Standard é derivada por três critérios: flag da fonte; marca de regulação ativa
   (hoje H/I/J); e data de lançamento para expansões principais **sem marca**

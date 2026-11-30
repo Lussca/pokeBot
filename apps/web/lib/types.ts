@@ -3,6 +3,7 @@ export type Category = 'pokemon' | 'trainer' | 'energy';
 export interface SearchCard {
   id: string;
   name: string;
+  namePt: string | null;
   image: string | null;
   setCode: string | null;
   localId: string | null;
@@ -25,6 +26,7 @@ export interface SearchResponse {
 export interface Printing {
   id: string;
   name: string;
+  namePt: string | null;
   image: string | null;
   setCode: string | null;
   localId: string | null;

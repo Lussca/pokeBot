@@ -15,6 +15,7 @@ export function GET(request: Request): NextResponse {
   const items = listPrintings(name).map((printing) => ({
     id: printing.id,
     name: printing.name,
+    namePt: printing.namePt,
     image: imageUrl(printing.imageBase),
     setCode: printing.setCode,
     localId: printing.localId,

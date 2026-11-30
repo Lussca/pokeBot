@@ -29,5 +29,4 @@ export function GET(request: Request): NextResponse {
       image: imageUrl(item.imageBase),
       imageBase: undefined,
     })),
-  });
-}
+  });}

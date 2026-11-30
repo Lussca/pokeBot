@@ -57,6 +57,7 @@ export function PrintingPicker({
   if (!open || !cardName) return null;
 
   const nameLegal = items.some((printing) => printing.standard);
+  const displayName = items[0]?.namePt ?? cardName;
 
   const isCurrent = (printing: Printing): boolean =>
     current?.setCode === printing.setCode && current?.localId === printing.localId;
@@ -72,11 +73,11 @@ export function PrintingPicker({
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label={`Impressões de ${cardName}`}
+        aria-label={`Impressões de ${displayName}`}
       >
         <div className="flex items-start justify-between border-b border-neutral-800 p-3">
           <div>
-            <h2 className="text-sm font-semibold text-neutral-100">{cardName}</h2>
+            <h2 className="text-sm font-semibold text-neutral-100">{displayName}</h2>
             <p className="text-[11px] text-neutral-500">
               Uma carta é legal se qualquer impressão tiver marca válida (H/I/J).
             </p>

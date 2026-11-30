@@ -8,6 +8,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS cards (
   id              TEXT PRIMARY KEY,
   name            TEXT NOT NULL,
+  name_pt         TEXT,
   local_id        TEXT,
   set_id          TEXT,
   set_name        TEXT,
@@ -38,6 +39,7 @@ CREATE TABLE IF NOT EXISTS cards (
 
 CREATE INDEX IF NOT EXISTS idx_cards_standard ON cards(standard);
 CREATE INDEX IF NOT EXISTS idx_cards_name ON cards(name);
+CREATE INDEX IF NOT EXISTS idx_cards_name_pt ON cards(name_pt);
 CREATE INDEX IF NOT EXISTS idx_cards_set ON cards(set_id);
 
 CREATE TABLE IF NOT EXISTS card_prices (
@@ -112,11 +114,11 @@ export interface IngestRow {
 export function replaceCards(db: DatabaseSync, rows: readonly IngestRow[]): void {
   const insertCard = db.prepare(`
     INSERT INTO cards (
-      id, name, local_id, set_id, set_name, set_code, serie_id, category, trainer_type, energy_type,
+      id, name, name_pt, local_id, set_id, set_name, set_code, serie_id, category, trainer_type, energy_type,
       stage, evolves_from, suffix, hp, retreat, types, attacks, abilities, effect,
       regulation_mark, standard, standard_inferred, expanded, rarity, image_base,
       release_date, text, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const insertPrice = db.prepare(`
     INSERT OR REPLACE INTO card_prices
@@ -134,6 +136,7 @@ export function replaceCards(db: DatabaseSync, rows: readonly IngestRow[]): void
       insertCard.run(
         card.id,
         card.name,
+        card.namePt,
         card.localId,
         card.setId,
         card.setName,

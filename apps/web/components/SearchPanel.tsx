@@ -63,7 +63,7 @@ function CardTile({
       <button
         type="button"
         onClick={() => onAdd(card)}
-        title={`${card.name} · ${card.setCode ?? ''} ${card.localId ?? ''}`}
+        title={`${card.namePt ?? card.name} · ${card.setCode ?? ''} ${card.localId ?? ''}`}
         className="flex w-full flex-col text-left"
       >
         <div className="relative aspect-[5/7] w-full bg-neutral-900">
@@ -90,7 +90,9 @@ function CardTile({
           </span>
         </div>
         <div className="flex flex-col gap-0.5 p-1.5">
-          <span className="truncate text-[11px] font-medium text-neutral-200">{card.name}</span>
+          <span className="truncate text-[11px] font-medium text-neutral-200">
+            {card.namePt ?? card.name}
+          </span>
           <span className="text-[10px] text-neutral-500">
             {card.trainerType ?? card.stage ?? card.category} · {money(card.usd)}
           </span>
@@ -189,7 +191,7 @@ export function SearchPanel({ onAdd, onPickPrinting, deckCounts }: SearchPanelPr
         <input
           value={q}
           onChange={(event) => setQ(event.target.value)}
-          placeholder="Ex.: Dragapult, Ultra Ball…"
+          placeholder="Ex.: Maca Noturna, Ultra Ball…"
           className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 outline-none transition placeholder:text-neutral-600 focus:border-emerald-500"
         />
 

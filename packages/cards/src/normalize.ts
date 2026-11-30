@@ -96,6 +96,7 @@ export function normalizeCard(raw: RawCard): { card: NormalizedCard; prices: Pri
   const card: NormalizedCard = {
     id: raw.id,
     name: raw.name,
+    namePt: null,
     localId: cleanString(raw.localId),
     setId: cleanString(raw.set?.id),
     setName: cleanString(raw.set?.name),

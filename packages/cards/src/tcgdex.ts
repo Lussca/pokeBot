@@ -2,29 +2,33 @@ import { readCache, writeCache } from './cache.ts';
 import type { RawCard, SetBrief, SetDetail } from './types.ts';
 
 const BASE = process.env.TCGDEX_BASE ?? 'https://api.tcgdex.net/v2/en';
-const CONCURRENCY = Number(process.env.TCGDEX_CONCURRENCY ?? 12);
+const BASE_PT = process.env.TCGDEX_BASE_PT ?? 'https://api.tcgdex.net/v2/pt';
+const CONCURRENCY = Number(process.env.TCGDEX_CONCURRENCY ?? 10);
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function fetchJson<T>(path: string): Promise<T> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 4; attempt++) {
+async function fetchJson<T>(base: string, path: string): Promise<T> {
+  let lastError: Error | undefined;
+
+  for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const res = await fetch(BASE + path, {
+      const res = await fetch(base + path, {
         headers: { 'user-agent': 'pokebot/0.1 (projeto pessoal)' },
       });
       if (res.status === 429 || res.status >= 500) {
-        await sleep(500 * 2 ** attempt);
+        lastError = new Error(`HTTP ${res.status} em ${path}`);
+        await sleep(1000 * 2 ** attempt);
         continue;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status} em ${path}`);
       return (await res.json()) as T;
     } catch (error) {
-      lastError = error;
-      await sleep(300 * 2 ** attempt);
+      lastError = error instanceof Error ? error : new Error(String(error));
+      await sleep(500 * 2 ** attempt);
     }
   }
-  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+
+  throw lastError ?? new Error(`falha ao buscar ${path}`);
 }
 
 async function cached<T>(key: string, loader: () => Promise<T>): Promise<T> {
@@ -36,15 +40,24 @@ async function cached<T>(key: string, loader: () => Promise<T>): Promise<T> {
 }
 
 export function listSets(): Promise<SetBrief[]> {
-  return cached('sets/index', () => fetchJson<SetBrief[]>('/sets'));
+  return cached('sets/index', () => fetchJson<SetBrief[]>(BASE, '/sets'));
 }
 
 export function getSet(id: string): Promise<SetDetail> {
-  return cached(`sets/${id}`, () => fetchJson<SetDetail>(`/sets/${encodeURIComponent(id)}`));
+  return cached(`sets/${id}`, () => fetchJson<SetDetail>(BASE, `/sets/${encodeURIComponent(id)}`));
+}
+
+/** Lista do set em português (apenas para pegar os nomes PT das cartas). */
+export function getPtSet(id: string): Promise<SetDetail> {
+  return cached(`sets-pt/${id}`, () =>
+    fetchJson<SetDetail>(BASE_PT, `/sets/${encodeURIComponent(id)}`),
+  );
 }
 
 export function getCard(id: string): Promise<RawCard> {
-  return cached(`cards/${id}`, () => fetchJson<RawCard>(`/cards/${encodeURIComponent(id)}`));
+  return cached(`cards/${id}`, () =>
+    fetchJson<RawCard>(BASE, `/cards/${encodeURIComponent(id)}`),
+  );
 }
 
 /** Executa `fn` com concorrência limitada, preservando a ordem do resultado. */
