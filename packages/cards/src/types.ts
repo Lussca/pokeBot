@@ -112,6 +112,7 @@ export interface NormalizedCard {
   setId: string | null;
   setName: string | null;
   setCode: string | null;
+  serieId: string | null;
   category: CardCategory;
   trainerType: string | null;
   energyType: string | null;
@@ -127,9 +128,11 @@ export interface NormalizedCard {
   rules: string[];
   regulationMark: string | null;
   standard: boolean;
+  standardInferred: boolean;
   expanded: boolean;
   rarity: string | null;
   imageBase: string | null;
+  releaseDate: string | null;
   /** Texto agregado (efeitos + ataques + regras) para busca e detecção de papéis. */
   text: string;
   updatedAt: string | null;

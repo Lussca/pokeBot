@@ -15,6 +15,7 @@ function card(overrides: Partial<CardRecord>): CardRecord {
     energyType: null,
     regulationMark: 'H',
     standard: true,
+    standardInferred: false,
     expanded: true,
     rarity: 'Common',
     setCode: 'SVI',

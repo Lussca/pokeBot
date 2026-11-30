@@ -145,6 +145,15 @@ function main(): void {
   );
   console.log(table(sets, standard));
 
+  console.log('\n7) Legalidade inferida (fonte ainda não marcou o set)');
+  const inferred = group(
+    db,
+    `SELECT COALESCE(set_name, set_id) AS key, COUNT(*) AS n
+       FROM cards WHERE standard_inferred = 1 GROUP BY key ORDER BY n DESC`,
+  );
+  const inferredTotal = count(db, 'SELECT COUNT(*) AS n FROM cards WHERE standard_inferred = 1');
+  console.log(table(inferred, inferredTotal || 1));
+
   db.close();
   console.log('\nOK.');
 }

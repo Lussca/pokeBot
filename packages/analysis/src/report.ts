@@ -184,6 +184,21 @@ export function buildDeckReport(
   price.top.sort((a, b) => b.unit - a.unit);
   price.top = price.top.slice(0, 10);
 
+  const inferredNames = [
+    ...new Set(
+      entries
+        .filter((entry) => entry.card?.standardInferred)
+        .map((entry) => entry.card?.name ?? entry.name),
+    ),
+  ];
+  const allWarnings = [...warnings];
+  if (inferredNames.length > 0) {
+    const preview = inferredNames.slice(0, 6).join(', ');
+    allWarnings.push(
+      `Legalidade inferida para ${inferredNames.length} carta(s) de set recém-lançado (a fonte ainda não marcou): ${preview}${inferredNames.length > 6 ? '…' : ''}`,
+    );
+  }
+
   return {
     format: 'standard',
     counts,
@@ -199,6 +214,6 @@ export function buildDeckReport(
     roles: { counts: roleCounts, gaps: describeGaps(roleCounts, energy) },
     evolution: buildEvolution(entries),
     price,
-    warnings: [...warnings],
+    warnings: allWarnings,
   };
 }

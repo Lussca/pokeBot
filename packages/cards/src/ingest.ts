@@ -3,6 +3,7 @@ import { CONCURRENCY, getCard, getSet, listSets, mapPool } from './tcgdex.ts';
 import { normalizeCard } from './normalize.ts';
 import { detectRoles } from './roles.ts';
 import { openDb, replaceCards, type IngestRow } from './db.ts';
+import { computeStandard } from './standard.ts';
 
 const SINCE = process.env.INGEST_SINCE ?? '2023-01-01';
 const DB_FILE =
@@ -38,9 +39,13 @@ async function main(): Promise<void> {
     for (const card of set.cards ?? []) briefs.set(card.id, card.name);
   }
   const setCodes = new Map<string, string>();
+  const setDates = new Map<string, string | null>();
+  const setSeries = new Map<string, string | null>();
   for (const set of selected) {
     const code = set.abbreviation?.official;
     if (code) setCodes.set(set.id, code);
+    setDates.set(set.id, set.releaseDate ?? null);
+    setSeries.set(set.id, set.serie?.id ?? null);
   }
   const cardIds = [...briefs.keys()];
   console.log(`Cartas a baixar: ${cardIds.length}`);
@@ -58,13 +63,33 @@ async function main(): Promise<void> {
     }
     try {
       const { card, prices } = normalizeCard(raw);
-      if (card.setId) card.setCode = setCodes.get(card.setId) ?? null;
+      if (card.setId) {
+        card.setCode = setCodes.get(card.setId) ?? null;
+        card.releaseDate = setDates.get(card.setId) ?? null;
+        card.serieId = setSeries.get(card.setId) ?? null;
+      }
       rows.push({ card, prices, roles: detectRoles(card) });
     } catch (error) {
       failed++;
       console.warn(`\nFalha ao normalizar ${cardIds[i]}: ${String(error)}`);
     }
   }
+
+  const computed = computeStandard(
+    rows.map(({ card }) => ({
+      standard: card.standard,
+      regulationMark: card.regulationMark,
+      releaseDate: card.releaseDate,
+      isBasicEnergy: card.category === 'energy' && card.energyType === 'Normal',
+      setId: card.setId,
+      serieId: card.serieId,
+    })),
+  );
+  rows.forEach((row, index) => {
+    const value = computed.standard[index] ?? row.card.standard;
+    if (value && !row.card.standard) row.card.standardInferred = true;
+    row.card.standard = value;
+  });
 
   const db = openDb(DB_FILE);
   replaceCards(db, rows);
@@ -82,6 +107,10 @@ async function main(): Promise<void> {
   console.log('');
   console.log(`Cartas ingeridas: ${rows.length} (falhas: ${failed})`);
   console.log(`  → Standard: ${standard}`);
+  console.log(
+    `  → marcas ativas: ${computed.activeMarks.join(', ') || '—'} · início da janela: ${computed.cutoff ?? '—'}`,
+  );
+  console.log(`  → legalidade inferida (fonte atrasada): ${computed.inferred}`);
   console.log(`Linhas de preço: ${prices}`);
   console.log(`Cartas com papel detectado: ${withRole}`);
   console.log(`Banco: ${DB_FILE}`);

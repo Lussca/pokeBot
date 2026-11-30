@@ -12,6 +12,7 @@ export interface CardRecord {
   energyType: string | null;
   regulationMark: string | null;
   standard: boolean;
+  standardInferred: boolean;
   expanded: boolean;
   rarity: string | null;
   setCode: string | null;
@@ -115,6 +116,7 @@ interface CardRow {
   stage: string | null;
   evolves_from: string | null;
   standard: number;
+  standard_inferred: number;
   expanded: number;
   rarity: string | null;
   hp: number | null;
@@ -128,7 +130,8 @@ export function openSqliteStore(file: string): CardStore {
   const cards: CardRecord[] = db
     .prepare(
       `SELECT id, name, local_id, set_id, set_name, set_code, category, trainer_type,
-              energy_type, stage, evolves_from, standard, expanded, rarity, hp, text, image_base
+              energy_type, stage, evolves_from, standard, standard_inferred, expanded,
+              rarity, hp, text, image_base
          FROM cards`,
     )
     .all()
@@ -144,6 +147,7 @@ export function openSqliteStore(file: string): CardStore {
         energyType: r.energy_type,
         regulationMark: null,
         standard: r.standard === 1,
+        standardInferred: r.standard_inferred === 1,
         expanded: r.expanded === 1,
         rarity: r.rarity,
         setCode: r.set_code,

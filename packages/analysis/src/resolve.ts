@@ -54,6 +54,7 @@ export function cardInfoOf(card: CardRecord, store: CardStore): CardInfo {
     stage: card.stage,
     evolvesFrom: card.evolvesFrom,
     standard: card.standard,
+    standardInferred: card.standardInferred,
     regulationMark: card.regulationMark,
     ...store.flagsOf(card),
   };

@@ -49,7 +49,7 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 45 testes
+npm test            # 53 testes
 npm run typecheck
 npm run build
 ```
@@ -98,6 +98,11 @@ TypeScript roda direto no Node 24 nos pacotes; o app Next compila com SWC/Turbop
 ## Notas sobre os dados
 
 - Sets do **Pokémon TCG Pocket** (`serie.id = tcgp`) são descartados na ingestão.
+- **Legalidade inferida**: a TCGdex demora a marcar sets recém-lançados. A legalidade
+  Standard é derivada por três critérios: flag da fonte, marca de regulação ativa
+  (hoje H/I/J) e data de lançamento para expansões principais sem marca
+  (ex.: Delta Reign `me06`, 06/11/2026). O relatório avisa quando a legalidade foi
+  inferida. Sets promocionais/coleções não entram pela regra de data.
 - ACE SPEC e Radiant são detectados pela `rarity` (`ACE SPEC Rare`, `Radiant Rare`),
   agregando por nome — reprints herdam a regra.
 - Preço do deck usa a **variante mais barata por fonte** (EUR e USD separados).

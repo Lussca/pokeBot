@@ -28,6 +28,7 @@ export interface CardInfo {
   isRadiant: boolean;
   isPrismStar: boolean;
   standard: boolean;
+  standardInferred?: boolean;
   regulationMark: string | null;
 }
 

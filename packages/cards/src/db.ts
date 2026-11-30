@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS cards (
   set_id          TEXT,
   set_name        TEXT,
   set_code        TEXT,
+  serie_id        TEXT,
   category        TEXT NOT NULL,
   trainer_type    TEXT,
   energy_type     TEXT,
@@ -26,9 +27,11 @@ CREATE TABLE IF NOT EXISTS cards (
   effect          TEXT,
   regulation_mark TEXT,
   standard        INTEGER NOT NULL DEFAULT 0,
+  standard_inferred INTEGER NOT NULL DEFAULT 0,
   expanded        INTEGER NOT NULL DEFAULT 0,
   rarity          TEXT,
   image_base      TEXT,
+  release_date    TEXT,
   text            TEXT,
   updated_at      TEXT
 );
@@ -89,10 +92,11 @@ export interface IngestRow {
 export function replaceCards(db: DatabaseSync, rows: readonly IngestRow[]): void {
   const insertCard = db.prepare(`
     INSERT INTO cards (
-      id, name, local_id, set_id, set_name, set_code, category, trainer_type, energy_type,
+      id, name, local_id, set_id, set_name, set_code, serie_id, category, trainer_type, energy_type,
       stage, evolves_from, suffix, hp, retreat, types, attacks, abilities, effect,
-      regulation_mark, standard, expanded, rarity, image_base, text, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      regulation_mark, standard, standard_inferred, expanded, rarity, image_base,
+      release_date, text, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const insertPrice = db.prepare(`
     INSERT OR REPLACE INTO card_prices
@@ -114,6 +118,7 @@ export function replaceCards(db: DatabaseSync, rows: readonly IngestRow[]): void
         card.setId,
         card.setName,
         card.setCode,
+        card.serieId,
         card.category,
         card.trainerType,
         card.energyType,
@@ -128,9 +133,11 @@ export function replaceCards(db: DatabaseSync, rows: readonly IngestRow[]): void
         card.effect,
         card.regulationMark,
         card.standard ? 1 : 0,
+        card.standardInferred ? 1 : 0,
         card.expanded ? 1 : 0,
         card.rarity,
         card.imageBase,
+        card.releaseDate,
         card.text,
         card.updatedAt,
       );

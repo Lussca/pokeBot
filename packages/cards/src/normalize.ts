@@ -39,6 +39,13 @@ function cleanString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
+/** Marcas vêm como "H", "j" ou o literal "None" — normaliza para maiúscula ou nulo. */
+function normalizeMark(value: unknown): string | null {
+  const mark = cleanString(value);
+  if (!mark || /^none$/i.test(mark)) return null;
+  return mark.toUpperCase();
+}
+
 function isPriceObject(value: unknown): value is RawTcgplayerPrice {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -93,6 +100,7 @@ export function normalizeCard(raw: RawCard): { card: NormalizedCard; prices: Pri
     setId: cleanString(raw.set?.id),
     setName: cleanString(raw.set?.name),
     setCode: null,
+    serieId: null,
     category: CATEGORY[categoryKey] ?? 'trainer',    trainerType: raw.trainerType ? raw.trainerType.toLowerCase() : null,
     energyType: cleanString(raw.energyType),
     stage: raw.stage ? STAGE[raw.stage] ?? raw.stage.toLowerCase() : null,
@@ -105,11 +113,13 @@ export function normalizeCard(raw: RawCard): { card: NormalizedCard; prices: Pri
     abilities,
     effect: cleanString(raw.effect),
     rules,
-    regulationMark: cleanString(raw.regulationMark),
+    regulationMark: normalizeMark(raw.regulationMark),
     standard: Boolean(raw.legal?.standard),
+    standardInferred: false,
     expanded: Boolean(raw.legal?.expanded),
     rarity: cleanString(raw.rarity),
     imageBase: cleanString(raw.image),
+    releaseDate: null,
     text,
     updatedAt: cleanString(raw.updated),
   };
