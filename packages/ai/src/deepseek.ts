@@ -8,6 +8,7 @@ import type {
   PlaybookResult,
 } from './types.ts';
 import { buildImprovementMessages, buildMessages } from './prompt.ts';
+import { aceSpecTotal, cardRequirementMet } from './requirements.ts';
 
 const DEFAULT_BASE = process.env.DEEPSEEK_BASE_URL ?? 'https://api.deepseek.com';
 const DEFAULT_MODEL = process.env.DEEPSEEK_MODEL ?? 'deepseek-chat';
@@ -277,27 +278,49 @@ export function normalizeImprovement(
     throw new DeepSeekError('Resposta da IA sem resumo.', 502);
   }
 
-  const deck = new Map<string, { name: string; qty: number; roles: string[] }>();
-  for (const card of input.cards) {
-    const key = card.name.toLowerCase();
-    const current = deck.get(key);
-    if (current) current.qty += card.qty;
-    else deck.set(key, { name: card.name, qty: card.qty, roles: card.roles ?? [] });
+  interface WorkingCard {
+    name: string;
+    qty: number;
+    roles: string[];
+    category: 'pokemon' | 'trainer' | 'energy';
+    stage: string | null;
+    hp: number | null;
+    isAceSpec: boolean;
   }
 
-  const pool = new Map(input.pool.map((entry) => [entry.name.toLowerCase(), entry]));
-
-  const PROTECTED_ROLES = ['disruption', 'gust', 'switch', 'recovery'];
-  let roleCount = new Map<string, number>();
+  const working = new Map<string, WorkingCard>();
   for (const card of input.cards) {
-    for (const role of card.roles ?? []) {
-      roleCount.set(role, (roleCount.get(role) ?? 0) + card.qty);
+    const key = card.name.toLowerCase();
+    const current = working.get(key);
+    if (current) {
+      current.qty += card.qty;
+    } else {
+      working.set(key, {
+        name: card.name,
+        qty: card.qty,
+        roles: card.roles ?? [],
+        category: card.category,
+        stage: card.stage ?? null,
+        hp: card.hp ?? null,
+        isAceSpec: Boolean(card.isAceSpec),
+      });
     }
   }
 
-  const used = new Map<string, number>();
+  const pool = new Map(input.pool.map((entry) => [entry.name.toLowerCase(), entry]));
+  const PROTECTED_ROLES = ['disruption', 'gust', 'switch', 'recovery'];
   const swaps: ImprovementSwap[] = [];
   let blocked = 0;
+
+  const roleCounts = (deck: Map<string, WorkingCard>): Map<string, number> => {
+    const counts = new Map<string, number>();
+    for (const card of deck.values()) {
+      for (const role of card.roles) {
+        counts.set(role, (counts.get(role) ?? 0) + card.qty);
+      }
+    }
+    return counts;
+  };
 
   if (Array.isArray(raw['swaps'])) {
     for (const item of raw['swaps']) {
@@ -312,26 +335,62 @@ export function normalizeImprovement(
       if (outName === '' || inName === '') continue;
 
       const outKey = outName.toLowerCase();
-      const deckCard = deck.get(outKey);
+      const inKey = inName.toLowerCase();
+      const deckCard = working.get(outKey);
       if (!deckCard) continue; // precisa estar no deck
-      const poolCard = pool.get(inName.toLowerCase());
+      const poolCard = pool.get(inKey);
       if (!poolCard) continue; // precisa estar na pool
-      if (outKey === inName.toLowerCase()) continue;
+      if (outKey === inKey) continue;
 
-      const available = deckCard.qty - (used.get(outKey) ?? 0);
       const requested = Math.max(1, Math.floor(Number(out['qty']) || 1));
       const offered = Math.max(1, Math.floor(Number(incoming['qty']) || 1));
-      const qty = Math.min(requested, offered, available, 4);
+      const qty = Math.min(requested, offered, deckCard.qty, 4);
       if (!Number.isFinite(qty) || qty <= 0) continue;
 
-      // Trava de papéis: não deixa uma função escassa cair abaixo de 2 cópias.
-      const after = new Map(roleCount);
-      for (const role of deckCard.roles) after.set(role, (after.get(role) ?? 0) - qty);
-      for (const role of poolCard.roles) after.set(role, (after.get(role) ?? 0) + qty);
+      // Simula o deck depois da troca.
+      const after = new Map<string, WorkingCard>();
+      for (const [key, card] of working) after.set(key, { ...card, roles: [...card.roles] });
 
+      const outCard = after.get(outKey);
+      if (!outCard) continue;
+      outCard.qty -= qty;
+      if (outCard.qty <= 0) after.delete(outKey);
+
+      const existingIn = after.get(inKey);
+      if (existingIn) {
+        existingIn.qty += qty;
+      } else {
+        after.set(inKey, {
+          name: poolCard.name,
+          qty,
+          roles: poolCard.roles,
+          category: 'trainer',
+          stage: null,
+          hp: null,
+          isAceSpec: poolCard.isAceSpec,
+        });
+      }
+
+      const afterCards = [...after.values()];
+
+      // O deck pode ter no máximo 1 ACE SPEC.
+      if (aceSpecTotal(afterCards) > 1) {
+        blocked += 1;
+        continue;
+      }
+
+      // Cartas de busca/evolução precisam de alvo válido no deck.
+      if (!cardRequirementMet(poolCard.name, afterCards)) {
+        blocked += 1;
+        continue;
+      }
+
+      // Funções escassas não caem abaixo de 2 cópias.
+      const beforeRoles = roleCounts(working);
+      const afterRoles = roleCounts(after);
       const violates = PROTECTED_ROLES.some((role) => {
-        const before = roleCount.get(role) ?? 0;
-        const now = after.get(role) ?? 0;
+        const before = beforeRoles.get(role) ?? 0;
+        const now = afterRoles.get(role) ?? 0;
         return before > 0 && now < 2 && now < before;
       });
       if (violates) {
@@ -339,8 +398,9 @@ export function normalizeImprovement(
         continue;
       }
 
-      roleCount = after;
-      used.set(outKey, (used.get(outKey) ?? 0) + qty);
+      working.clear();
+      for (const [key, card] of after) working.set(key, card);
+
       swaps.push({
         out: { name: deckCard.name, qty },
         in: { name: poolCard.name, qty },
@@ -352,7 +412,7 @@ export function normalizeImprovement(
   const notes = asStringList(raw['notes'], 6);
   if (blocked > 0) {
     notes.push(
-      `${blocked} troca(s) descartada(s) por reduzir funções essenciais abaixo de 2 cópias (disruption, gust, switch, recovery).`,
+      `${blocked} troca(s) descartada(s) por violar regras: limite de 1 ACE SPEC, alvo inválido de busca ou funções escassas abaixo de 2 cópias.`,
     );
   }
 

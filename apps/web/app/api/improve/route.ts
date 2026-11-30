@@ -57,17 +57,27 @@ export async function POST(request: Request): Promise<NextResponse> {
   const pool = poolNames.map((name) => {
     const records = cardStore.byName(name);
     const record = records.find((candidate) => candidate.standard) ?? records[0];
-    return { name, roles: record ? cardStore.rolesOf(record.id) : [] };
+    return {
+      name,
+      roles: record ? cardStore.rolesOf(record.id) : [],
+      isAceSpec: record ? cardStore.flagsOf(record).isAceSpec : false,
+    };
   });
 
   const input: ImprovementInput = {
-    cards: entries.map((entry) => ({
-      name: entry.card?.name ?? entry.name,
-      qty: entry.qty,
-      category: entry.card?.category ?? 'trainer',
-      text: entry.card ? (cardStore.byId(entry.card.id)?.text ?? '') : '',
-      roles: entry.card ? cardStore.rolesOf(entry.card.id) : [],
-    })),
+    cards: entries.map((entry) => {
+      const record = entry.card ? cardStore.byId(entry.card.id) : undefined;
+      return {
+        name: entry.card?.name ?? entry.name,
+        qty: entry.qty,
+        category: entry.card?.category ?? 'trainer',
+        text: record?.text ?? '',
+        roles: entry.card ? cardStore.rolesOf(entry.card.id) : [],
+        hp: record?.hp ?? null,
+        stage: entry.card?.stage ?? null,
+        isAceSpec: entry.card?.isAceSpec ?? false,
+      };
+    }),
     summary: {
       total: report.counts.total,
       pokemon: report.counts.pokemon,

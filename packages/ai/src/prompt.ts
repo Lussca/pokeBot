@@ -96,6 +96,10 @@ Regras obrigatórias:
   meta local (ex.: disruption de mão, cura, counter de stadium).
 - NUNCA reduza as funções disruption, gust, switch ou recovery para menos de 2 cópias.
   Se remover uma dessas cartas, a substituta precisa ter a mesma função.
+- O deck pode ter no máximo 1 ACE SPEC. Se já houver uma, não sugira outra.
+- Só sugira carta de busca se o deck tiver alvo válido: Buddy-Buddy Poffin exige Básico
+  com até 70 HP; Nest Ball exige Básico; Rare Candy exige um Estágio 2 no deck.
+- Não reduza o total de energia do deck.
 - Prefira reduzir cópias redundantes (4x de algo que o meta usa menos) a mexer em funções
   únicas do deck.
 - Priorize o que o arquétipo de referência usa e falta na lista.
@@ -125,7 +129,11 @@ export function buildImprovementMessages(
     .map((card) => {
       const text = card.text.replace(/\s+/g, ' ').trim().slice(0, 220);
       const roles = card.roles && card.roles.length > 0 ? ` {${card.roles.join(', ')}}` : '';
-      return `${card.qty}x ${card.name} [${card.category}]${roles}${text ? ` — ${text}` : ''}`;
+      const stats = [card.hp ? `HP ${card.hp}` : '', card.isAceSpec ? 'ACE SPEC' : '']
+        .filter(Boolean)
+        .join(' · ');
+      const statsPart = stats ? ` (${stats})` : '';
+      return `${card.qty}x ${card.name} [${card.category}]${roles}${statsPart}${text ? ` — ${text}` : ''}`;
     })
     .join('\n');
 

@@ -5,6 +5,9 @@ export interface CoachCard {
   text: string;
   /** Papéis detectados (draw, search, gust, disruption, recovery, switch...). */
   roles?: string[];
+  hp?: number | null;
+  stage?: string | null;
+  isAceSpec?: boolean;
 }
 
 export interface CoachSummary {
@@ -56,7 +59,7 @@ export interface ImprovementInput {
     top: Array<{ name: string; share: number }>;
   } | null;
   /** Cartas que a IA pode sugerir (meta atual + deck), com seus papéis. */
-  pool: Array<{ name: string; roles: string[] }>;
+  pool: Array<{ name: string; roles: string[]; isAceSpec: boolean }>;
 }
 
 export interface ImprovementSwap {
