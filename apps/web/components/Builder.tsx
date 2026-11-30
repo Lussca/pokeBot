@@ -1,0 +1,239 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnalysisPanel } from './AnalysisPanel';
+import { DeckIoModal } from './DeckIoModal';
+import { DeckPanel } from './DeckPanel';
+import { SearchPanel } from './SearchPanel';
+import { analyzeApi } from '@/lib/client';
+import { toPtcgl } from '@/lib/export';
+import type {
+  AnalyzeResponse,
+  DeckEntryInput,
+  ResolvedCardView,
+  SearchCard,
+} from '@/lib/types';
+
+const STORAGE_KEY = 'pokebot.deck.v1';
+
+export function Builder() {
+  const [entries, setEntries] = useState<DeckEntryInput[]>([]);
+  const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [io, setIo] = useState<{ open: boolean; mode: 'import' | 'export' }>({
+    open: false,
+    mode: 'import',
+  });
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as DeckEntryInput[];
+        if (Array.isArray(parsed)) {
+          setEntries(
+            parsed.filter(
+              (entry) => entry && typeof entry.name === 'string' && Number(entry.qty) > 0,
+            ),
+          );
+        }
+      }
+    } catch {
+      // storage corrompido: ignora
+    }
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    } catch {
+      // quota cheia: ignora
+    }
+  }, [entries, ready]);
+
+  useEffect(() => {
+    if (entries.length === 0) {
+      setAnalysis(null);
+      setBusy(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setBusy(true);
+      try {
+        const data = await analyzeApi({ entries }, controller.signal);
+        setAnalysis(data);
+      } catch {
+        // requisição cancelada ou falha de rede
+      } finally {
+        if (!controller.signal.aborted) setBusy(false);
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [entries]);
+
+  const addCard = useCallback((card: SearchCard) => {
+    setEntries((previous) => {
+      const index = previous.findIndex(
+        (entry) => entry.name.toLowerCase() === card.name.toLowerCase(),
+      );
+      if (index >= 0) {
+        const next = [...previous];
+        const current = next[index];
+        if (!current) return previous;
+        next[index] = { ...current, qty: Math.min(current.qty + 1, 99) };
+        return next;
+      }
+      return [
+        ...previous,
+        {
+          qty: 1,
+          name: card.name,
+          setCode: card.setCode,
+          localId: card.localId,
+          section: card.category,
+        },
+      ];
+    });
+  }, []);
+
+  const changeQty = useCallback((index: number, delta: number) => {
+    setEntries((previous) => {
+      const next = [...previous];
+      const entry = next[index];
+      if (!entry) return previous;
+      const qty = entry.qty + delta;
+      if (qty <= 0) {
+        next.splice(index, 1);
+        return next;
+      }
+      next[index] = { ...entry, qty: Math.min(qty, 99) };
+      return next;
+    });
+  }, []);
+
+  const removeAt = useCallback((index: number) => {
+    setEntries((previous) => previous.filter((_, position) => position !== index));
+  }, []);
+
+  const clear = useCallback(() => {
+    if (window.confirm('Limpar o deck inteiro?')) setEntries([]);
+  }, []);
+
+  const handleImported = useCallback((result: AnalyzeResponse) => {
+    setEntries(
+      result.entries.map((entry) => ({
+        qty: entry.qty,
+        name: entry.name,
+        setCode: entry.setCode,
+        localId: entry.localId,
+        section: entry.category ?? 'unknown',
+      })),
+    );
+    setAnalysis(result);
+  }, []);
+
+  const viewsByName = useMemo(() => {
+    const map: Record<string, ResolvedCardView> = {};
+    for (const view of analysis?.entries ?? []) {
+      map[view.name.toLowerCase()] = view;
+    }
+    return map;
+  }, [analysis]);
+
+  const deckCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const entry of entries) {
+      map[entry.name.toLowerCase()] = (map[entry.name.toLowerCase()] ?? 0) + entry.qty;
+    }
+    return map;
+  }, [entries]);
+
+  const exportViews = useMemo<ResolvedCardView[]>(
+    () =>
+      entries.map((entry) => {
+        const view = viewsByName[entry.name.toLowerCase()];
+        if (view) return { ...view, qty: entry.qty };
+        return {
+          qty: entry.qty,
+          name: entry.name,
+          setCode: entry.setCode ?? null,
+          localId: entry.localId ?? null,
+          cardId: null,
+          image: null,
+          category: entry.section && entry.section !== 'unknown' ? entry.section : null,
+          trainerType: null,
+          stage: null,
+          standard: true,
+          isBasicEnergy: false,
+          resolved: false,
+          usd: null,
+          eur: null,
+        };
+      }),
+    [entries, viewsByName],
+  );
+
+  const exportText = useMemo(() => toPtcgl(exportViews), [exportViews]);
+  const total = useMemo(
+    () => entries.reduce((sum, entry) => sum + entry.qty, 0),
+    [entries],
+  );
+
+  return (
+    <div className="flex h-dvh flex-col">
+      <header className="flex items-center justify-between border-b border-neutral-800 px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <span className="text-base">⚡</span>
+          <h1 className="text-sm font-semibold text-neutral-100">
+            PokeBot <span className="font-normal text-neutral-500">· deck builder</span>
+          </h1>
+        </div>
+        <div className="flex items-center gap-3 text-[11px]">
+          <span
+            className={
+              total === 60 ? 'font-semibold text-emerald-400' : 'font-semibold text-amber-400'
+            }
+          >
+            {total}/60
+          </span>
+          {analysis && (
+            <span className={analysis.report.legality.ok ? 'text-emerald-400' : 'text-red-400'}>
+              {analysis.report.legality.ok ? '✔ legal' : '✖ ilegal'}
+            </span>
+          )}
+        </div>
+      </header>
+
+      <main className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[1.1fr_1fr_0.85fr] lg:overflow-hidden">
+        <SearchPanel onAdd={addCard} deckCounts={deckCounts} />
+        <DeckPanel
+          entries={entries}
+          views={viewsByName}
+          busy={busy}
+          onChangeQty={changeQty}
+          onRemove={removeAt}
+          onClear={clear}
+          onOpenIo={(mode) => setIo({ open: true, mode })}
+        />
+        <AnalysisPanel analysis={analysis} busy={busy} />
+      </main>
+
+      <DeckIoModal
+        open={io.open}
+        mode={io.mode}
+        exportText={exportText}
+        onClose={() => setIo((current) => ({ ...current, open: false }))}
+        onImported={handleImported}
+      />
+    </div>
+  );
+}

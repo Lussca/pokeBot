@@ -1,0 +1,81 @@
+export type Category = 'pokemon' | 'trainer' | 'energy';
+
+export interface SearchCard {
+  id: string;
+  name: string;
+  image: string | null;
+  setCode: string | null;
+  localId: string | null;
+  setName: string | null;
+  category: Category;
+  trainerType: string | null;
+  stage: string | null;
+  regulationMark: string | null;
+  standard: boolean;
+  usd: number | null;
+  eur: number | null;
+  printings: number;
+}
+
+export interface SearchResponse {
+  items: SearchCard[];
+  total: number;
+}
+
+export interface DeckEntryInput {
+  qty: number;
+  name: string;
+  setCode?: string | null;
+  localId?: string | null;
+  section?: Category | 'unknown';
+}
+
+export interface ResolvedCardView {
+  qty: number;
+  name: string;
+  setCode: string | null;
+  localId: string | null;
+  cardId: string | null;
+  image: string | null;
+  category: Category | null;
+  trainerType: string | null;
+  stage: string | null;
+  standard: boolean;
+  isBasicEnergy: boolean;
+  resolved: boolean;
+  usd: number | null;
+  eur: number | null;
+}
+
+export interface DeckIssueView {
+  code: string;
+  level: 'error' | 'warning';
+  message: string;
+  cards?: string[];
+}
+
+export interface ReportView {
+  counts: { total: number; pokemon: number; trainer: number; energy: number };
+  legality: { ok: boolean; issues: DeckIssueView[] };
+  consistency: {
+    basics: number;
+    pOpeningBasic: number;
+    expectedMulligans: number;
+    energy: number;
+    pEnergyTurn2: number;
+    keyCards: Array<{ name: string; copies: number; pByTurn3: number }>;
+  };
+  roles: { counts: Record<string, number>; gaps: string[] };
+  evolution: Array<{ root: string; chain: Array<{ name: string; qty: number }> }>;
+  price: {
+    eur: { total: number; missing: string[] };
+    usd: { total: number; missing: string[] };
+    top: Array<{ name: string; currency: string; unit: number; qty: number }>;
+  };
+  warnings: string[];
+}
+
+export interface AnalyzeResponse {
+  entries: ResolvedCardView[];
+  report: ReportView;
+}

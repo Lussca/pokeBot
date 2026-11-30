@@ -15,7 +15,7 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
 - SQLite local via `node:sqlite` (sem dependência nativa).
 - Detecção de papéis de carta por heurística de texto.
 
-**Fase 1 — validador e análise** (núcleo pronto)
+**Fase 1 — validador e análise** (concluída)
 
 - Parser do formato de lista do Pokémon TCG Live (com fallback para lista simples).
 - Validação: 60 cartas, limite de 4 por nome (energia básica isenta), ACE SPEC,
@@ -23,7 +23,15 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
 - Probabilidades por hipergeométrica (mão inicial, mulligans, energia, carta-chave).
 - Relatório: legalidade, consistência, papéis, linhas de evolução e preço do deck.
 
-Próximo: importação no app web (Fase 2) e ajustes do relatório/aprendizado de meta.
+**Fase 2 — builder web** (concluída)
+
+- Next 16 + React 19 + Tailwind 4 em `apps/web`.
+- Busca com filtros (categoria, estágio, tipo de treinador, Standard), grid com imagens.
+- Deck com contadores, preço por carta, limites visuais e remoção rápida.
+- Análise em tempo real (debounce de 300 ms) com painel de consistência e preço.
+- Import/export no formato do PTCGL e persistência em `localStorage`.
+
+Próximo: Fase 3 (meta via Limitless) ou Fase 4 (copiloto DeepSeek).
 
 ## Como rodar
 
@@ -31,30 +39,19 @@ Requisitos: Node.js 24+ (executa TypeScript nativamente).
 
 ```bash
 npm install
-npm run ingest                                   # baixa e grava a base (cache em packages/cards/.cache)
-npm run stats                                    # relatório de sanidade da base
+npm run ingest      # baixa e grava a base (cache em packages/cards/.cache)
+npm run dev         # http://localhost:3000
+```
+
+CLI e verificações:
+
+```bash
+npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
-npm run deck -- minha-lista.txt --json           # saída estruturada
-npm run deck -- - < lista.txt                    # lê da entrada padrão
-npm test                                         # 33 testes
+npm run deck -- minha-lista.txt --json
+npm test            # 45 testes
 npm run typecheck
-```
-
-Exemplo de saída:
-
-```
-LEGALIDADE: ✔ válida
-
-CONSISTÊNCIA
-  Básicos: 6  →  mão inicial com Básico: 54,1%  (mulligans esperados: 0,85)
-  Energia: 12  →  pelo menos 1 até o T2: 88,7%
-  Dragapult ex (3x)  →  até o T3: 42,7%
-
-PAPÉIS
-  attacker 16 · search 14 · draw 4 · gust 2 · recovery 4 · switch 2
-
-PREÇO
-  EUR € 13,09   ·   USD US$ 21,39
+npm run build
 ```
 
 Variáveis de ambiente:
@@ -70,6 +67,12 @@ Variáveis de ambiente:
 ## Estrutura
 
 ```
+apps/
+└─ web/         builder (Next 16, App Router)
+   ├─ app/       page, layout, api/cards, api/analyze
+   ├─ components  SearchPanel, DeckPanel, AnalysisPanel, DeckIoModal, Builder
+   └─ lib/        db (SQLite), client (fetch), export (PTCGL), types
+
 packages/
 ├─ cards/       ingestão, normalização, papéis e relatório da base
 │  └─ src/      types · tcgdex · normalize · roles · db · ingest · stats
@@ -81,14 +84,16 @@ packages/
 
 ## Decisões de implementação
 
-Diferente do plano original em dois pontos, por pragmatismo:
+Diferente do plano original em alguns pontos, por pragmatismo:
 
 1. **npm workspaces em vez de pnpm** — `pnpm` não está instalado nesta máquina e o npm
-   já resolve workspaces. Turborepo pode entrar quando houver build de app.
+   já resolve workspaces.
 2. **`node:sqlite` em vez de Drizzle** — zero dependência nativa (nada de
    `better-sqlite3` compilado no Windows). O schema é SQL puro em `cards/src/db.ts`.
+3. **Next 16 em vez de 15** — o 15 empacota um `postcss` com advisory conhecido;
+   o 16 corrige (audit limpo). Turbopack lida bem com `transpilePackages`.
 
-TypeScript roda direto no Node 24 (type stripping), sem build step.
+TypeScript roda direto no Node 24 nos pacotes; o app Next compila com SWC/Turbopack.
 
 ## Notas sobre os dados
 
@@ -97,6 +102,8 @@ TypeScript roda direto no Node 24 (type stripping), sem build step.
   agregando por nome — reprints herdam a regra.
 - Preço do deck usa a **variante mais barata por fonte** (EUR e USD separados).
 - Energia básica é sempre Standard e sem limite de cópias; não entra em "sem preço".
+- Imagens vêm de `assets.tcgdex.net` (precisam de internet); o banco é lido somente
+  para leitura em tempo de execução.
 - Anomalia conhecida: a TCGdex marca `Reversal Energy` (PAR 266, marca G) como Standard,
   fora do padrão das demais cartas G.
 

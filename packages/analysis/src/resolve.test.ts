@@ -21,6 +21,7 @@ function card(overrides: Partial<CardRecord>): CardRecord {
     localId: '1',
     setId: 'sv01',
     setName: 'Scarlet & Violet',
+    imageBase: null,
     hp: 60,
     text: '',
     ...overrides,
