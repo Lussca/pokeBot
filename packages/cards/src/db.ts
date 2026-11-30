@@ -73,6 +73,26 @@ CREATE TABLE IF NOT EXISTS ingest_runs (
   since      TEXT,
   notes      TEXT
 );
+
+CREATE TABLE IF NOT EXISTS meta_archetypes (
+  id         INTEGER PRIMARY KEY,
+  name       TEXT NOT NULL,
+  rank       INTEGER,
+  share      REAL,
+  points     INTEGER,
+  url        TEXT,
+  format     TEXT,
+  cards_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS meta_snapshots (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  captured_at TEXT NOT NULL,
+  format      TEXT,
+  archetypes  INTEGER,
+  source      TEXT
+);
 `;
 
 export function openDb(file: string): DatabaseSync {

@@ -1,0 +1,15 @@
+{
+  "name": "@pokebot/meta",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "ingest": "node --no-warnings src/ingest.ts",
+    "test": "node --no-warnings --test src/parse.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@pokebot/cards": "*"
+  }
+}

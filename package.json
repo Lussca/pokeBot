@@ -11,6 +11,7 @@
   "scripts": {
     "ingest": "npm run ingest -w @pokebot/cards",
     "stats": "npm run stats -w @pokebot/cards",
+    "meta": "npm run ingest -w @pokebot/meta",
     "deck": "npm run deck -w @pokebot/analysis --",
     "dev": "npm run dev -w @pokebot/web",
     "build": "npm run build -w @pokebot/web",

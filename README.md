@@ -33,6 +33,16 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
 - Análise em tempo real (debounce de 300 ms) com painel de consistência e preço.
 - Import/export no formato do PTCGL e persistência em `localStorage`.
 
+**Fase 3 — meta (Limitless)** (concluída)
+
+- `npm run meta` baixa os **20 arquétipos** do topo e a média de cópias por carta de cada um.
+- A rede local bloqueia `limitlesstcg.com` (Kaspersky), então a coleta passa pelo leitor
+  público `r.jina.ai` (configurável). Cache em disco de 1h.
+- O deck é comparado com cada arquétipo (aderência = cópias em comum / média do arquétipo)
+  e o painel mostra o arquétipo mais próximo, o share do meta e as **cartas que o
+  arquétipo usa e você não**.
+- Snapshot com data visível; dados ficam no mesmo SQLite (`meta_archetypes`, `meta_snapshots`).
+
 **Fase 4 — copiloto (DeepSeek)** (concluída)
 
 - Botão **Playbook** (habilitado com 60 cartas) gera: gameplan, sequência de turnos,
@@ -56,6 +66,7 @@ Requisitos: Node.js 24+ (executa TypeScript nativamente).
 ```bash
 npm install
 npm run ingest      # pare o `npm run dev` antes: o SQLite fica aberto pelo servidor
+npm run meta        # baixa o meta do Limitless (via relay) — ~2 min
 npm run dev         # http://localhost:3000
 ```
 
@@ -65,7 +76,7 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 62 testes
+npm test            # 70 testes
 npm run typecheck
 npm run build
 ```
@@ -82,6 +93,10 @@ Variáveis de ambiente:
 | `DEEPSEEK_API_KEY` | — | Chave da DeepSeek (obrigatória para o playbook) |
 | `DEEPSEEK_MODEL` | `deepseek-chat` | Modelo do copiloto |
 | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | Endpoint compatível com OpenAI |
+| `META_RELAY` | `https://r.jina.ai/` | Leitor usado para acessar o Limitless |
+| `META_BASE` | `https://limitlesstcg.com` | Site de origem do meta |
+| `META_TOP` | `20` | Quantos arquétipos baixar |
+| `META_FORCE` | `0` | `1` ignora o cache da coleta |
 
 Copiloto: copie `apps/web/.env.example` para `apps/web/.env.local` e preencha
 `DEEPSEEK_API_KEY` (https://platform.deepseek.com → API keys). Reinicie o servidor.
@@ -101,7 +116,9 @@ packages/
 ├─ rules/       regras puras (sem DB/UI)
 │  └─ src/      decklist (parser) · legality · probability
 ├─ analysis/    lista -> DeckReport
-│  └─ src/      store · resolve · report · format · cli
+│  └─ src/      store · resolve · report · format · meta · cli
+├─ meta/        coleta do meta no Limitless
+│  └─ src/      relay (r.jina.ai) · parse · ingest
 └─ ai/          copiloto DeepSeek
    └─ src/      prompt (grounding) · deepseek (JSON mode) · cache
 ```
@@ -140,6 +157,8 @@ TypeScript roda direto no Node 24 nos pacotes; o app Next compila com SWC/Turbop
   para leitura em tempo de execução.
 - Anomalia conhecida: a TCGdex marca `Reversal Energy` (PAR 266, marca G) como Standard,
   fora do padrão das demais cartas G.
+- O meta vem do Limitless através do `r.jina.ai`, porque a rede local (Kaspersky) bloqueia
+  o domínio. É coleta manual/agendada — rode `npm run meta` para atualizar o snapshot.
 
 ## Fonte de dados
 

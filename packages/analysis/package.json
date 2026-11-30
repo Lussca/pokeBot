@@ -6,7 +6,7 @@
   "exports": { ".": "./src/index.ts" },
   "scripts": {
     "deck": "node --no-warnings src/cli.ts",
-    "test": "node --no-warnings --test src/resolve.test.ts",
+    "test": "node --no-warnings --test src/resolve.test.ts src/meta.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

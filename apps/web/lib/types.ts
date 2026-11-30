@@ -94,6 +94,18 @@ export interface ReportView {
 export interface AnalyzeResponse {
   entries: ResolvedCardView[];
   report: ReportView;
+  meta?: MetaView;
+}
+
+export interface MetaView {
+  capturedAt: string | null;
+  match: {
+    archetype: { id: number; name: string; share: number };
+    overlap: number;
+    missing: Array<{ name: string; avgQty: number }>;
+    extra: Array<{ name: string; qty: number }>;
+  } | null;
+  top: Array<{ id: number; name: string; share: number }>;
 }
 
 export interface Playbook {

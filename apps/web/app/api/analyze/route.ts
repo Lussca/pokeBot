@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
+import { matchArchetype } from '@pokebot/analysis';
 import { analyzeDeck, getStore } from '@/lib/deck';
+import { loadMeta } from '@/lib/meta';
 import type { DeckEntryInput, ResolvedCardView } from '@/lib/types';
 
 export const runtime = 'nodejs';
@@ -37,5 +39,18 @@ export async function POST(request: Request): Promise<NextResponse> {
     };
   });
 
-  return NextResponse.json({ entries: view, report });
+  const snapshot = loadMeta();
+  const match = report.counts.total > 0 ? matchArchetype(entries, snapshot.archetypes) : null;
+
+  return NextResponse.json({
+    entries: view,
+    report,
+    meta: {
+      capturedAt: snapshot.capturedAt,
+      match,
+      top: snapshot.archetypes
+        .slice(0, 5)
+        .map((archetype) => ({ id: archetype.id, name: archetype.name, share: archetype.share })),
+    },
+  });
 }

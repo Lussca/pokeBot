@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": { ".": "./src/index.ts" },
   "scripts": {
     "ingest": "node --no-warnings src/ingest.ts",
     "stats": "node --no-warnings src/stats.ts",
