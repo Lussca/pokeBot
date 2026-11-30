@@ -143,6 +143,10 @@ export interface PrintingRow {
 
 /** Todas as impressões de uma carta, com a impressão mais recente/legal primeiro. */
 export function listPrintings(name: string): PrintingRow[] {
+  // Energia básica aparece com dois nomes na base ("Fire Energy" / "Basic Fire Energy").
+  const base = name.replace(/^Basic\s+/i, '').trim();
+  const alias = `Basic ${base}`;
+
   const rows = db()
     .prepare(
       `SELECT c.id, c.name, c.image_base, c.set_code, c.local_id, c.set_name, c.category,
@@ -152,10 +156,10 @@ export function listPrintings(name: string): PrintingRow[] {
               (SELECT MIN(p.trend) FROM card_prices p
                 WHERE p.card_id = c.id AND p.source = 'cardmarket' AND p.trend IS NOT NULL) AS eur
          FROM cards c
-        WHERE c.name = ? COLLATE NOCASE
+        WHERE c.name = ? COLLATE NOCASE OR c.name = ? COLLATE NOCASE OR c.name = ? COLLATE NOCASE
         ORDER BY c.standard DESC, c.regulation_mark DESC, c.set_code, c.local_id`,
     )
-    .all(name) as Array<Record<string, unknown>>;
+    .all(name, base, alias) as Array<Record<string, unknown>>;
 
   return rows.map((row) => ({
     id: String(row['id']),
