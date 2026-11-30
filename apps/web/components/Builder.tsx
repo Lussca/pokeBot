@@ -9,10 +9,12 @@ import { PlaybookModal } from './PlaybookModal';
 import { PrintingPicker } from './PrintingPicker';
 import { SearchPanel } from './SearchPanel';
 import { analyzeApi } from '@/lib/client';
+import { applySwaps as applyDeckSwaps } from '@pokebot/rules';
 import { toPtcgl } from '@/lib/export';
 import type {
   AnalyzeResponse,
   DeckEntryInput,
+  ImprovementPlan,
   Printing,
   ResolvedCardView,
   SearchCard,
@@ -36,6 +38,7 @@ export function Builder() {
   }>({ open: false, name: null, entryIndex: null });
   const [playbookOpen, setPlaybookOpen] = useState(false);
   const [improveOpen, setImproveOpen] = useState(false);
+  const [undoEntries, setUndoEntries] = useState<DeckEntryInput[] | null>(null);
 
   useEffect(() => {
     try {
@@ -92,6 +95,7 @@ export function Builder() {
   }, [entries]);
 
   const addCard = useCallback((card: SearchCard) => {
+    setUndoEntries(null);
     setEntries((previous) => {
       const index = previous.findIndex(
         (entry) => entry.name.toLowerCase() === card.name.toLowerCase(),
@@ -117,6 +121,7 @@ export function Builder() {
   }, []);
 
   const changeQty = useCallback((index: number, delta: number) => {
+    setUndoEntries(null);
     setEntries((previous) => {
       const next = [...previous];
       const entry = next[index];
@@ -132,14 +137,19 @@ export function Builder() {
   }, []);
 
   const removeAt = useCallback((index: number) => {
+    setUndoEntries(null);
     setEntries((previous) => previous.filter((_, position) => position !== index));
   }, []);
 
   const clear = useCallback(() => {
-    if (window.confirm('Limpar o deck inteiro?')) setEntries([]);
+    if (window.confirm('Limpar o deck inteiro?')) {
+      setUndoEntries(null);
+      setEntries([]);
+    }
   }, []);
 
   const handleImported = useCallback((result: AnalyzeResponse) => {
+    setUndoEntries(null);
     setEntries(
       result.entries.map((entry) => ({
         qty: entry.qty,
@@ -151,6 +161,21 @@ export function Builder() {
     );
     setAnalysis(result);
   }, []);
+
+  const applySwaps = useCallback(
+    (swaps: ImprovementPlan['swaps']) => {
+      setUndoEntries(entries);
+      setEntries(applyDeckSwaps(entries, swaps));
+      setImproveOpen(false);
+    },
+    [entries],
+  );
+
+  const undoApply = useCallback(() => {
+    if (!undoEntries) return;
+    setEntries(undoEntries);
+    setUndoEntries(null);
+  }, [undoEntries]);
 
   const viewsByName = useMemo(() => {
     const map: Record<string, ResolvedCardView> = {};
@@ -279,6 +304,15 @@ export function Builder() {
           </h1>
         </div>
         <div className="flex items-center gap-3 text-[11px]">
+          {undoEntries && (
+            <button
+              type="button"
+              onClick={undoApply}
+              className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 font-semibold text-amber-300 transition hover:bg-amber-500/20"
+            >
+              ↶ Desfazer
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setImproveOpen(true)}
@@ -360,6 +394,7 @@ export function Builder() {
         open={improveOpen}
         entries={entries}
         onClose={() => setImproveOpen(false)}
+        onApply={applySwaps}
       />
     </div>
   );

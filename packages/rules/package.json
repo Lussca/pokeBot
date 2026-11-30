@@ -5,7 +5,7 @@
   "type": "module",
   "exports": { ".": "./src/index.ts" },
   "scripts": {
-    "test": "node --no-warnings --test src/decklist.test.ts src/legality.test.ts src/probability.test.ts",
+    "test": "node --no-warnings --test src/decklist.test.ts src/legality.test.ts src/probability.test.ts src/swaps.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   }
 }

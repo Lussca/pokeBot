@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CoachError, improveApi } from '@/lib/client';
-import type { DeckEntryInput, ImproveResponse } from '@/lib/types';
+import type { DeckEntryInput, ImproveResponse, ImprovementPlan } from '@/lib/types';
 
 interface ImprovementModalProps {
   open: boolean;
   entries: DeckEntryInput[];
   onClose: () => void;
+  onApply: (swaps: ImprovementPlan['swaps']) => void;
 }
 
 function pct(value: number): string {
@@ -59,7 +60,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export function ImprovementModal({ open, entries, onClose }: ImprovementModalProps) {
+export function ImprovementModal({ open, entries, onClose, onApply }: ImprovementModalProps) {
   const refreshRef = useRef(false);
   const [nonce, setNonce] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -135,6 +136,21 @@ export function ImprovementModal({ open, entries, onClose }: ImprovementModalPro
             </p>
           </div>
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (!data || data.plan.swaps.length === 0) return;
+                const total = data.plan.swaps.length;
+                const confirmed = window.confirm(
+                  `Aplicar ${total} troca(s) ao deck? Você poderá desfazer em seguida.`,
+                );
+                if (confirmed) onApply(data.plan.swaps);
+              }}
+              disabled={!data || data.plan.swaps.length === 0}
+              className="rounded-md bg-emerald-500 px-2 py-1 text-[11px] font-semibold text-neutral-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-neutral-800 disabled:text-neutral-600"
+            >
+              Aplicar
+            </button>
             <button
               type="button"
               onClick={regenerate}
