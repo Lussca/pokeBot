@@ -18,6 +18,7 @@ const input: ImprovementInput = {
       hp: 320,
     },
     { name: 'Carmine', qty: 4, category: 'trainer', text: 'Draw 5.', roles: ['draw'] },
+    { name: 'Ultra Ball', qty: 4, category: 'trainer', text: 'Search.', roles: ['search'] },
     { name: 'Judge', qty: 1, category: 'trainer', text: 'Shuffle.', roles: ['disruption'] },
     {
       name: 'Special Red Card',
@@ -325,6 +326,36 @@ test('bloqueia Rosa\'s Encouragement sem Estágio 2 no deck', () => {
     noStage2,
   );
   assert.equal(plan.swaps.length, 0);
+});
+
+test('bloqueia quinta cópia de uma carta', () => {
+  const plan = normalizeImprovement(
+    {
+      summary: 'Busca.',
+      diagnosis: [],
+      swaps: [
+        { out: { name: 'Fire Energy', qty: 1 }, in: { name: 'Ultra Ball', qty: 1 }, why: 'busca' },
+      ],
+      notes: [],
+    },
+    input,
+  );
+  assert.equal(plan.swaps.length, 0);
+});
+
+test('energia básica pode passar de 4 cópias', () => {
+  const plan = normalizeImprovement(
+    {
+      summary: 'Energia.',
+      diagnosis: [],
+      swaps: [
+        { out: { name: 'Carmine', qty: 1 }, in: { name: 'Fire Energy', qty: 1 }, why: 'energia' },
+      ],
+      notes: [],
+    },
+    input,
+  );
+  assert.equal(plan.swaps.length, 1);
 });
 
 test('rejeita plano sem resumo', () => {

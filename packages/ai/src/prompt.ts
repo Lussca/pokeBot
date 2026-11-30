@@ -96,6 +96,8 @@ Regras obrigatórias:
   meta local (ex.: disruption de mão, cura, counter de stadium).
 - NUNCA reduza as funções disruption, gust, switch ou recovery para menos de 2 cópias.
   Se remover uma dessas cartas, a substituta precisa ter a mesma função.
+- Nunca ultrapasse 4 cópias de uma carta (exceto energia básica), somando o que já
+  está no deck.
 - O deck pode ter no máximo 1 ACE SPEC. Se já houver uma, não sugira outra.
 - Só sugira carta de busca se o deck tiver alvo válido: Buddy-Buddy Poffin exige Básico
   com até 70 HP; Nest Ball exige Básico; Rare Candy exige um Estágio 2 no deck.

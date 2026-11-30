@@ -61,10 +61,10 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
   deve respeitar; fica salvo no navegador e entra no cache por deck + instruções.
 - **Guarda de papéis**: nenhuma troca pode derrubar `disruption`, `gust`, `switch` ou
   `recovery` abaixo de 2 cópias; as trocas bloqueadas são informadas nas observações.
-- **Regras duras**: no máximo **1 ACE SPEC** no deck; cartas de busca exigem alvo válido
-  (ex.: Buddy-Buddy Poffin só com Básico de até 70 HP; Poké Pad só com Pokémon **sem Rule
-  Box**; Rare Candy exige Estágio 2); e **energia básica de tipo usado pelos ataques**
-  não pode ser removida (ex.: Mega Rayquaza usa Fire e Lightning).
+- **Regras duras**: no máximo **1 ACE SPEC** e **4 cópias por nome** (energia básica
+  isenta); cartas de busca exigem alvo válido (Buddy-Buddy Poffin só com Básico de até
+  70 HP; Poké Pad só com Pokémon **sem Rule Box**; Rare Candy exige Estágio 2); e
+  **energia básica de tipo usado pelos ataques** não pode ser removida.
 - **Resiliência**: parser tolera cerca markdown/texto ao redor e, se a resposta vier
   incompleta (truncada), refaz a chamada com o dobro de tokens antes de falhar.
 - Sem chave configurada, a UI explica exatamente como configurar.
@@ -88,7 +88,7 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 88 testes
+npm test            # 92 testes
 npm run typecheck
 npm run build
 ```

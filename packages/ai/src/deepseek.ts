@@ -418,6 +418,15 @@ export function normalizeImprovement(
         continue;
       }
 
+      // Limite de 4 cópias por nome (energia básica é ilimitada).
+      const overCopies = [...after.values()].some(
+        (card) => card.qty > 4 && !basicEnergyType(card.name),
+      );
+      if (overCopies) {
+        blocked += 1;
+        continue;
+      }
+
       // Cartas de busca/evolução precisam de alvo válido no deck.
       if (!cardRequirementMet(poolCard.name, afterCards)) {
         blocked += 1;
@@ -451,7 +460,7 @@ export function normalizeImprovement(
   const notes = asStringList(raw['notes'], 6);
   if (blocked > 0) {
     notes.push(
-      `${blocked} troca(s) descartada(s) por violar regras: limite de 1 ACE SPEC, alvo inválido de busca ou funções escassas abaixo de 2 cópias.`,
+      `${blocked} troca(s) descartada(s) por violar regras: limite de 1 ACE SPEC, limite de 4 cópias, alvo inválido de busca ou funções escassas abaixo de 2 cópias.`,
     );
   }
 
