@@ -5,6 +5,9 @@ Você escreve playbooks curtos e práticos para jogadores humanos, em português
 
 Regras obrigatórias:
 - Use SOMENTE as cartas listadas. Nunca invente cartas, ataques, habilidades ou números.
+- Nunca descreva o efeito de uma carta cujo texto não esteja fornecido.
+- Um Pokémon Básico não possui linha de evolução: não sugira mexer em "linha de evolução"
+  de Básicos.
 - Não invente probabilidades: use apenas as estatísticas fornecidas.
 - Se uma informação não estiver no deck, não a mencione.
 - Seja específico: cite nomes de cartas do deck nas instruções.
@@ -49,8 +52,14 @@ export function buildMessages(input: CoachInput): Array<{ role: 'system' | 'user
 
   const cardLines = cards
     .map((card) => {
-      const text = card.text.replace(/\s+/g, ' ').trim().slice(0, 320);
-      return `${card.qty}x ${card.name} [${card.category}]${text ? ` — ${text}` : ''}`;
+      const clean = card.text.replace(/\s+/g, ' ').trim().slice(0, 320);
+      const stage = card.stage ? ` · ${card.stage}` : '';
+      const flags = [card.isAceSpec ? 'ACE SPEC' : '', card.isTera ? 'Tera' : '']
+        .filter(Boolean)
+        .join(' · ');
+      const flagsPart = flags ? ` (${flags})` : '';
+      const text = clean ? ` — ${clean}` : ' — (texto não disponível; não descreva o efeito)';
+      return `${card.qty}x ${card.name} [${card.category}${stage}]${flagsPart}${text}`;
     })
     .join('\n');
 
@@ -110,6 +119,9 @@ Regras obrigatórias:
   únicas do deck.
 - As PREFERÊNCIAS DO JOGADOR têm prioridade sobre as sugestões do meta, desde que não
   violem as regras do jogo (ACE SPEC, legalidade, alvos de busca, funções mínimas).
+- Nunca descreva o efeito de uma carta cujo texto não esteja fornecido.
+- Um Pokémon Básico não possui linha de evolução: não sugira mexer em "linha de evolução"
+  de Básicos.
 - Priorize o que o arquétipo de referência usa e falta na lista.
 - Explique cada troca em 1 frase, citando o motivo (consistência, energia, matchup...).
 - Responda APENAS com um objeto JSON válido, sem markdown.
@@ -135,8 +147,9 @@ export function buildImprovementMessages(
 
   const cardLines = cards
     .map((card) => {
-      const text = card.text.replace(/\s+/g, ' ').trim().slice(0, 220);
+      const clean = card.text.replace(/\s+/g, ' ').trim().slice(0, 220);
       const roles = card.roles && card.roles.length > 0 ? ` {${card.roles.join(', ')}}` : '';
+      const stage = card.stage ? ` · ${card.stage}` : '';
       const stats = [
         card.hp ? `HP ${card.hp}` : '',
         card.isAceSpec ? 'ACE SPEC' : '',
@@ -145,7 +158,8 @@ export function buildImprovementMessages(
         .filter(Boolean)
         .join(' · ');
       const statsPart = stats ? ` (${stats})` : '';
-      return `${card.qty}x ${card.name} [${card.category}]${roles}${statsPart}${text ? ` — ${text}` : ''}`;
+      const text = clean ? ` — ${clean}` : ' — (texto não disponível; não descreva o efeito)';
+      return `${card.qty}x ${card.name} [${card.category}${stage}]${roles}${statsPart}${text}`;
     })
     .join('\n');
 

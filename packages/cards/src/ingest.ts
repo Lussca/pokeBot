@@ -5,6 +5,7 @@ import { normalizeCard } from './normalize.ts';
 import { detectRoles } from './roles.ts';
 import { openDb, replaceCards, type IngestRow } from './db.ts';
 import { computeStandard } from './standard.ts';
+import { TEXT_OVERRIDES } from './overrides.ts';
 
 const SINCE = process.env.INGEST_SINCE ?? '1990-01-01';
 const DB_FILE =
@@ -87,6 +88,11 @@ async function main(): Promise<void> {
     try {
       const { card, prices } = normalizeCard(raw);
       card.namePt = ptNames.get(card.id) ?? null;
+      const override = TEXT_OVERRIDES[card.name];
+      if (override && card.text.trim() === '') {
+        card.text = override;
+        card.effect = override;
+      }
       if (card.setId) {
         card.setCode = setCodes.get(card.setId) ?? null;
         card.releaseDate = setDates.get(card.setId) ?? null;

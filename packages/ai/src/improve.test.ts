@@ -411,6 +411,37 @@ test('isTeraPrinting identifica por set e número', () => {
   assert.equal(isTeraPrinting(null, '130'), false);
 });
 
+test('marca carta sem texto e informa o estágio do Pokémon', () => {
+  const withEmpty: ImprovementInput = {
+    ...input,
+    cards: [
+      ...input.cards,
+      {
+        name: 'Legendary Pyroduct',
+        qty: 2,
+        category: 'trainer',
+        text: '',
+        roles: ['stadium'],
+      },
+      {
+        name: 'Mega Kangaskhan ex',
+        qty: 4,
+        category: 'pokemon',
+        text: 'Run Errand.',
+        roles: ['ability'],
+        stage: 'basic',
+        hp: 250,
+      },
+    ],
+  };
+  const messages = buildImprovementMessages(withEmpty);
+  const user = messages[1]?.content ?? '';
+  assert.match(user, /texto não disponível; não descreva o efeito/);
+  assert.match(user, /\[pokemon · basic\]/);
+  assert.match(user, /\[trainer\]/);
+  assert.match(messages[0]?.content ?? '', /Básico não possui linha de evolução/);
+});
+
 test('rejeita plano sem resumo', () => {
   assert.throws(() => normalizeImprovement({ swaps: [] }, input), /resumo/);
 });
