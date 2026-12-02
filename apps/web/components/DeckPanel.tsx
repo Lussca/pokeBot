@@ -1,6 +1,7 @@
 'use client';
 
 import type { DeckEntryInput, ResolvedCardView } from '@/lib/types';
+import { CardImage } from './CardImage';
 
 interface DeckPanelProps {
   entries: DeckEntryInput[];
@@ -128,15 +129,7 @@ export function DeckPanel({
                       }`}
                     >
                       <div className="h-11 w-8 shrink-0 overflow-hidden rounded bg-neutral-800">
-                        {view?.image ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={view.image}
-                            alt=""
-                            loading="lazy"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : null}
+                        <CardImage src={view?.image ?? null} />
                       </div>
 
                       <div className="min-w-0 flex-1">

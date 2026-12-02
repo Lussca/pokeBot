@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { fetchPrintingsApi } from '@/lib/client';
 import type { Printing } from '@/lib/types';
+import { CardImage } from './CardImage';
 
 interface PrintingPickerProps {
   open: boolean;
@@ -78,15 +79,7 @@ export function PrintingPicker({
         }`}
       >
         <div className="h-14 w-10 shrink-0 overflow-hidden rounded bg-neutral-800">
-          {printing.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={printing.image}
-              alt=""
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-          ) : null}
+          <CardImage src={printing.image} />
         </div>
 
         <div className="min-w-0 flex-1">

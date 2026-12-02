@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { searchCardsApi } from '@/lib/client';
 import type { Category, SearchCard } from '@/lib/types';
+import { CardImage } from './CardImage';
 
 interface SearchPanelProps {
   onAdd: (card: SearchCard) => void;
@@ -68,11 +69,9 @@ function CardTile({
       >
         <div className="relative aspect-[5/7] w-full bg-neutral-900">
           {card.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <CardImage
               src={card.image}
               alt={card.name}
-              loading="lazy"
               className="h-full w-full object-contain"
             />
           ) : (
