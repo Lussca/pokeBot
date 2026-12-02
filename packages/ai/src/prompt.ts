@@ -166,7 +166,9 @@ export function buildImprovementMessages(
     .join('\n');
 
   const archetype = meta
-    ? `${meta.archetype.name} (${(meta.archetype.share * 100).toFixed(1)}% do meta, aderência ${(meta.archetype.overlap * 100).toFixed(1)}%)`
+    ? meta.local
+      ? `${meta.archetype.name} (arquétipo detectado no próprio deck; não está no top do meta atual)`
+      : `${meta.archetype.name} (${(meta.archetype.share * 100).toFixed(1)}% do meta, aderência ${(meta.archetype.overlap * 100).toFixed(1)}%)`
     : 'sem correspondência clara com o meta';
 
   const missing = meta?.missing.map((card) => `${card.name} (${card.avgQty.toFixed(1)}x)`).join(', ') || '—';
@@ -192,7 +194,7 @@ O arquétipo usa e falta no deck: ${missing}
 O deck usa e o arquétipo não: ${extra}
 Top do meta: ${top}
 
-POOL PERMITIDA (cartas do arquétipo de referência + as do seu deck; use apenas estes nomes)
+POOL PERMITIDA (${meta?.local ? 'apenas as cartas do seu deck' : 'cartas do arquétipo de referência + as do seu deck'}; use apenas estes nomes)
 ${pool
   .slice(0, 600)
   .map((card) => card.name)

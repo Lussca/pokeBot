@@ -22,7 +22,9 @@ function toText(data: ImproveResponse): string {
 
   if (data.archetype) {
     lines.push(
-      `Referência: ${data.archetype.name} (${pct(data.archetype.share)} do meta, aderência ${pct(data.overlap)})`,
+      data.archetypeSource === 'deck'
+        ? `Referência: ${data.archetype.name} (arquétipo detectado no deck, fora do top do meta)`
+        : `Referência: ${data.archetype.name} (${pct(data.archetype.share)} do meta, aderência ${pct(data.overlap)})`,
     );
   }
   lines.push('', data.plan.summary, '');
@@ -292,18 +294,29 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
                       Referência: {data.archetype.name}
                     </span>
                     <span className="shrink-0 text-[10px] text-neutral-500">
-                      {pct(data.archetype.share)} do meta
+                      {data.archetypeSource === 'deck'
+                        ? 'fora do meta'
+                        : `${pct(data.archetype.share)} do meta`}
                     </span>
                   </div>
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-neutral-800">
-                    <div
-                      className="h-full rounded-full bg-emerald-500"
-                      style={{ width: `${Math.min(100, Math.max(2, data.overlap * 100))}%` }}
-                    />
-                  </div>
-                  <p className="mt-1 text-[10px] text-neutral-600">
-                    aderência atual: {pct(data.overlap)}
-                  </p>
+                  {data.archetypeSource === 'deck' ? (
+                    <p className="mt-1 text-[10px] text-neutral-600">
+                      arquétipo detectado no próprio deck · a otimização usa só as cartas do seu
+                      deck como referência
+                    </p>
+                  ) : (
+                    <>
+                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-neutral-800">
+                        <div
+                          className="h-full rounded-full bg-emerald-500"
+                          style={{ width: `${Math.min(100, Math.max(2, data.overlap * 100))}%` }}
+                        />
+                      </div>
+                      <p className="mt-1 text-[10px] text-neutral-600">
+                        aderência atual: {pct(data.overlap)}
+                      </p>
+                    </>
+                  )}
                 </div>
               )}
 

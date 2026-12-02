@@ -103,6 +103,7 @@ export interface MetaView {
   capturedAt: string | null;
   match: {
     archetype: { id: number; name: string; share: number };
+    source: 'meta' | 'deck';
     overlap: number;
     missing: Array<{ name: string; avgQty: number }>;
     extra: Array<{ name: string; qty: number }>;
@@ -150,5 +151,6 @@ export interface ImproveResponse {
   cached: boolean;
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   archetype: { id: number; name: string; share: number } | null;
+  archetypeSource: 'meta' | 'deck' | null;
   overlap: number;
 }

@@ -112,30 +112,42 @@ export function AnalysisPanel({ analysis, busy }: AnalysisPanelProps) {
                   {analysis.meta.match.archetype.name}
                 </span>
                 <span className="shrink-0 text-[10px] text-neutral-500">
-                  {pct(analysis.meta.match.archetype.share)} do meta
+                  {analysis.meta.match.source === 'meta'
+                    ? `${pct(analysis.meta.match.archetype.share)} do meta`
+                    : 'fora do meta'}
                 </span>
               </div>
-              <div className="mt-1">
-                <Bar value={analysis.meta.match.overlap} />
-              </div>
-              <p className="mt-1 text-[10px] text-neutral-600">
-                aderência ao arquétipo: {pct(analysis.meta.match.overlap)}
-              </p>
 
-              {analysis.meta.match.missing.length > 0 && (
-                <div className="mt-2">
-                  <p className="text-[10px] text-neutral-500">O arquétipo usa e você não:</p>
-                  <ul className="mt-0.5 space-y-0.5">
-                    {analysis.meta.match.missing.map((card) => (
-                      <li key={card.name} className="flex justify-between text-[11px]">
-                        <span className="truncate text-neutral-400">{card.name}</span>
-                        <span className="shrink-0 text-neutral-600">
-                          {card.avgQty.toFixed(1)}x
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+              {analysis.meta.match.source === 'meta' ? (
+                <>
+                  <div className="mt-1">
+                    <Bar value={analysis.meta.match.overlap} />
+                  </div>
+                  <p className="mt-1 text-[10px] text-neutral-600">
+                    aderência ao arquétipo: {pct(analysis.meta.match.overlap)}
+                  </p>
+
+                  {analysis.meta.match.missing.length > 0 && (
+                    <div className="mt-2">
+                      <p className="text-[10px] text-neutral-500">O arquétipo usa e você não:</p>
+                      <ul className="mt-0.5 space-y-0.5">
+                        {analysis.meta.match.missing.map((card) => (
+                          <li key={card.name} className="flex justify-between text-[11px]">
+                            <span className="truncate text-neutral-400">{card.name}</span>
+                            <span className="shrink-0 text-neutral-600">
+                              {card.avgQty.toFixed(1)}x
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="mt-1 text-[10px] text-neutral-500">
+                  arquétipo detectado pelo próprio deck · não está no top do snapshot. A
+                  otimização usa as cartas do seu deck como referência.
+                </p>
               )}
 
               <p className="mt-2 text-[10px] text-neutral-600">

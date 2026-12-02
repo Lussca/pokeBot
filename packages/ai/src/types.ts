@@ -60,6 +60,8 @@ export interface ImprovementInput {
     missing: Array<{ name: string; avgQty: number }>;
     extra: Array<{ name: string; qty: number }>;
     top: Array<{ name: string; share: number }>;
+    /** true quando o arquétipo foi detectado no próprio deck (fora do snapshot). */
+    local?: boolean;
   } | null;
   /** Cartas que a IA pode sugerir (meta atual + deck), com seus papéis. */
   pool: Array<{ name: string; roles: string[]; isAceSpec: boolean; isTera?: boolean }>;

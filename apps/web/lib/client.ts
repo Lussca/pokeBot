@@ -122,6 +122,7 @@ export async function improveApi(
     cached: Boolean(data.cached),
     usage: data.usage,
     archetype: data.archetype ?? null,
+    archetypeSource: data.archetypeSource ?? null,
     overlap: data.overlap ?? 0,
   };
 }

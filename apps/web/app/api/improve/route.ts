@@ -65,14 +65,40 @@ export async function POST(request: Request): Promise<NextResponse> {
   const deckNames = entries.map((entry) => entry.card?.name ?? entry.name);
   // Pool = cartas do arquétipo de referência + as do deck. Evita "techs" aleatórias
   // vindas de outros arquétipos (ex.: Rosa's Encouragement num deck que não a usa).
-  const matchedArchetype = match
-    ? snapshot.archetypes.find((archetype) => archetype.id === match.archetype.id)
-    : undefined;
-  const baseArchetypes = matchedArchetype ? [matchedArchetype] : snapshot.archetypes.slice(0, 3);
-  const metaNames = baseArchetypes.flatMap((archetype) =>
-    archetype.cards.map((card) => card.name),
-  );
-  const poolNames = [...new Set([...metaNames, ...deckNames])].slice(0, 600);
+  // Sem arquétipo no meta (source: 'deck'), a referência é o próprio deck — nunca
+  // injetar cartas de outro arquétipo (ex.: Dragapult ex num deck de Typhlosion).
+  const matchedArchetype =
+    match && match.source === 'meta'
+      ? snapshot.archetypes.find((archetype) => archetype.id === match.archetype.id)
+      : undefined;
+  // Sem arquétipo no meta, libera apenas staples de treinador/energia que aparecem em
+  // vários arquétipos — nunca Pokémon de outro deck (ex.: Dragapult ex num Typhlosion).
+  const staples = matchedArchetype
+    ? []
+    : (() => {
+        const counts = new Map<string, number>();
+        for (const archetype of snapshot.archetypes) {
+          for (const card of archetype.cards) {
+            if (card.avgQty < 0.5) continue;
+            counts.set(card.name, (counts.get(card.name) ?? 0) + 1);
+          }
+        }
+        return [...counts.entries()]
+          .filter(([, count]) => count >= 3)
+          .sort((a, b) => b[1] - a[1])
+          .map(([name]) => name)
+          .filter((name) => {
+            const records = cardStore.byName(name);
+            const record = records.find((candidate) => candidate.standard) ?? records[0];
+            return record ? record.category !== 'pokemon' : false;
+          })
+          .slice(0, 80);
+      })();
+
+  const referenceNames = matchedArchetype
+    ? matchedArchetype.cards.map((card) => card.name)
+    : staples;
+  const poolNames = [...new Set([...referenceNames, ...deckNames])].slice(0, 600);
   const pool = poolNames.map((name) => {
     const records = cardStore.byName(name);
     const record = records.find((candidate) => candidate.standard) ?? records[0];
@@ -125,6 +151,7 @@ export async function POST(request: Request): Promise<NextResponse> {
           top: snapshot.archetypes
             .slice(0, 5)
             .map((archetype) => ({ name: archetype.name, share: archetype.share })),
+          local: match.source === 'deck',
         }
       : null,
     pool,
@@ -162,6 +189,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       plan: enrichPlan(cached),
       cached: true,
       archetype: match?.archetype ?? null,
+      archetypeSource: match?.source ?? null,
       overlap: match?.overlap ?? 0,
     });
   }
@@ -186,6 +214,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       cached: false,
       usage,
       archetype: match?.archetype ?? null,
+      archetypeSource: match?.source ?? null,
       overlap: match?.overlap ?? 0,
     });
   } catch (error) {
