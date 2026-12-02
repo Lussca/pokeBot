@@ -200,12 +200,16 @@ export function Builder() {
     (index: number) => {
       const entry = entries[index];
       if (!entry) return;
-      const resolved = viewsByName[entry.name.toLowerCase()]?.name ?? entry.name;
+      const view = viewsByName[entry.name.toLowerCase()];
+      const resolved = view?.name ?? entry.name;
       setPicker({
         open: true,
         name: resolved,
         entryIndex: index,
-        ref: { setCode: entry.setCode ?? null, localId: entry.localId ?? null },
+        ref: {
+          setCode: view?.setCode ?? entry.setCode ?? null,
+          localId: view?.localId ?? entry.localId ?? null,
+        },
       });
     },
     [entries, viewsByName],

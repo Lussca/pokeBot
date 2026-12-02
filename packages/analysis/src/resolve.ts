@@ -1,6 +1,7 @@
 import type { CardInfo, DeckEntry, DeckList, ResolvedEntry } from '@pokebot/rules';
 import { normalizeCardName } from '@pokebot/rules';
 import type { CardRecord, CardStore } from './store.ts';
+import { normalizeLocalId } from './store.ts';
 
 const ENERGY_SYMBOL: Record<string, string> = {
   G: 'Grass',
@@ -109,6 +110,20 @@ function resolveEntry(
   if (entry.setCode && entry.localId) {
     const exact = store.bySetLocal(entry.setCode, entry.localId);
     if (exact) return cardInfoOf(exact, store);
+  }
+
+  // Impressões de promo têm setCode nulo na base (ex.: SWSH251). Resolve pelo
+  // nome + número, senão o seletor de impressão "volta" para a impressão padrão.
+  if (entry.localId) {
+    const wanted = normalizeLocalId(entry.localId);
+    const matches = store
+      .byName(entry.name)
+      .filter((card) => card.localId !== null && normalizeLocalId(card.localId) === wanted);
+    if (matches.length > 0) {
+      const standard = matches.filter((card) => card.standard);
+      const chosen = standard[0] ?? matches[0];
+      if (chosen) return cardInfoOf(chosen, store);
+    }
   }
 
   const found = findByAnyName(entry.name, store);

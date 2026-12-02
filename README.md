@@ -91,7 +91,7 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 116 testes
+npm test            # 117 testes
 npm run typecheck
 npm run build
 ```

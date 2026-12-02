@@ -151,6 +151,18 @@ const cards: CardRecord[] = [
     standard: true,
     regulationMark: 'I',
   }),
+  card({
+    id: 'boss-promo',
+    name: "Boss's Orders",
+    category: 'trainer',
+    stage: null,
+    trainerType: 'supporter',
+    text: "Switch in 1 of your opponent's Benched Pokémon to the Active Spot.",
+    setCode: null,
+    localId: 'SWSH251',
+    standard: false,
+    regulationMark: 'F',
+  }),
 ];
 
 const roles = new Map<string, string[]>([
@@ -242,6 +254,26 @@ test('errata de treinador conta como reimpressão', () => {
   const { entries } = resolveDeckList(list, store);
   assert.equal(entries[0]?.card?.id, 'boss-old');
   assert.equal(entries[0]?.card?.standard, true);
+});
+
+test('impressão sem setCode é resolvida pelo nome + número (promo)', () => {
+  const list = {
+    entries: [
+      {
+        qty: 1,
+        name: "Boss's Orders",
+        setCode: null,
+        localId: 'SWSH251',
+        section: 'trainer' as const,
+        line: '',
+      },
+    ],
+    declaredTotal: null,
+    raw: '',
+    warnings: [],
+  };
+  const { entries } = resolveDeckList(list, store);
+  assert.equal(entries[0]?.card?.id, 'boss-promo');
 });
 
 test('examplesOfRole lista apenas cartas Standard', () => {
