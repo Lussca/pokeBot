@@ -40,12 +40,24 @@ interface Args {
   setCodes: string[];
   lang: string | null;
   reserve: number;
+  allLanguages: boolean;
+  includeSpecial: boolean;
 }
 
 function parseArgs(argv: readonly string[]): Args {
-  const args: Args = { apply: false, sets: 5, setCodes: [], lang: null, reserve: 10 };
+  const args: Args = {
+    apply: false,
+    sets: 5,
+    setCodes: [],
+    lang: null,
+    reserve: 10,
+    allLanguages: false,
+    includeSpecial: false,
+  };
   for (const arg of argv) {
     if (arg === '--apply') args.apply = true;
+    else if (arg === '--all-languages') args.allLanguages = true;
+    else if (arg === '--include-special') args.includeSpecial = true;
     else if (arg.startsWith('--sets=')) args.sets = Math.max(0, Number(arg.slice(7)) || 0);
     else if (arg.startsWith('--set=')) {
       args.setCodes = arg
@@ -58,6 +70,9 @@ function parseArgs(argv: readonly string[]): Args {
   }
   return args;
 }
+
+/** Sets especiais que não são coleções Standard normais. */
+const SPECIAL_NAME = /^(extended art\b|play!|prize pack|gem pack)/i;
 
 interface DbCard {
   id: string;
@@ -81,10 +96,13 @@ interface SetInfo {
 interface SetReport {
   set: string;
   setCode: string | null;
+  language: string | null;
+  releaseDate: string | null;
   dbCards: number;
   pokewalletCards: number;
   matched: number;
   missing: number;
+  prices: number;
   missingSamples: Array<{ number: string; name: string }>;
 }
 
@@ -400,15 +418,16 @@ async function fetchSetCards(
   lang: string | null,
 ): Promise<PokewalletCard[]> {
   const cards: PokewalletCard[] = [];
-  let page = 1;
-  let total = Infinity;
-  while (cards.length < total && page <= 20) {
-    const result = await client.listSetCards(pageUrlSetId(set), page, 200, lang ?? undefined);
-    total = result.total;
+  const pageSize = 200;
+
+  // A resposta paginada do PokéWallet não informa o total; paramos quando a
+  // página vier incompleta. (ASC, por exemplo, tem 580 entradas = 3 páginas.)
+  for (let page = 1; page <= 20; page += 1) {
+    const result = await client.listSetCards(pageUrlSetId(set), page, pageSize, lang ?? undefined);
     cards.push(...result.cards);
-    if (result.cards.length === 0) break;
-    page += 1;
+    if (result.cards.length < pageSize) break;
   }
+
   return cards.filter((card) => card.card_info.product_type === 'card');
 }
 
@@ -421,12 +440,15 @@ function planSet(
   const report: SetReport = {
     set: set.name,
     setCode: setInfo.setCode,
+    language: set.language,
+    releaseDate: setInfo.releaseDate,
     dbCards: setInfo.setCode
       ? (existing.countByCode.get(setInfo.setCode.toUpperCase()) ?? 0)
       : 0,
     pokewalletCards: cards.length,
     matched: 0,
     missing: 0,
+    prices: 0,
     missingSamples: [],
   };
   const plan: Plan = { newCards: [], updates: [], report };
@@ -447,6 +469,7 @@ function planSet(
       report.matched += 1;
       const text = info.card_text ? stripHtml(info.card_text) : '';
       const prices = pricesOf(card).map((price) => ({ ...price, cardId: match.id }));
+      report.prices += prices.length;
       plan.updates.push({
         id: match.id,
         sourceId: card.id,
@@ -461,7 +484,9 @@ function planSet(
       report.missingSamples.push({ number, name: cardName(card) });
     }
     const card2 = normalizePokewalletCard(card, setInfo);
-    plan.newCards.push({ card: card2, prices: pricesOf(card, card2.id) });
+    const newPrices = pricesOf(card, card2.id);
+    report.prices += newPrices.length;
+    plan.newCards.push({ card: card2, prices: newPrices });
   }
 
   report.dbCards = setInfo.setCode
@@ -673,19 +698,62 @@ async function main(): Promise<void> {
     throw error;
   }
 
-  const sorted = [...sets].sort(
-    (a, b) => Date.parse(b.release_date ?? '') - Date.parse(a.release_date ?? ''),
+  const releaseTime = (set: PokewalletSet): number => {
+    const date = parseReleaseDate(set.release_date);
+    return date ? Date.parse(date) : 0;
+  };
+  const pool =
+    args.allLanguages || args.setCodes.length > 0
+      ? sets
+      : sets.filter((set) => set.language === null || set.language === 'eng');
+  const sorted = [...pool].sort((a, b) => releaseTime(b) - releaseTime(a));
+
+  const selected = ((): PokewalletSet[] => {
+    if (args.setCodes.length > 0) {
+      const chosen: PokewalletSet[] = [];
+      for (const code of args.setCodes) {
+        const candidates = sorted.filter(
+          (set) => (set.set_code ?? '').toUpperCase() === code || set.set_id === code,
+        );
+        if (candidates.length === 0) {
+          console.warn(`Set ${code} não encontrado no PokéWallet.`);
+          continue;
+        }
+        const known = candidates.filter((set) =>
+          existing.setByName.has(normalizeName(set.name)),
+        );
+        if (candidates.length > 1) {
+          console.warn(
+            `Código ${code} ambíguo (${candidates.map((set) => set.name).join(' / ')}); usando ${
+              known[0]?.name ?? candidates[0]!.name
+            }.`,
+          );
+        }
+        chosen.push(known[0] ?? candidates[0]!);
+      }
+      return chosen;
+    }
+
+    const codeCounts = new Map<string, number>();
+    for (const set of sorted) {
+      if (!set.set_code) continue;
+      const code = set.set_code.toUpperCase();
+      codeCounts.set(code, (codeCounts.get(code) ?? 0) + 1);
+    }
+
+    const visible = sorted.filter((set) => {
+      if (SPECIAL_NAME.test(set.name) && !args.includeSpecial) return false;
+      const code = set.set_code?.toUpperCase();
+      const duplicate = code ? (codeCounts.get(code) ?? 0) > 1 : false;
+      const known = existing.setByName.has(normalizeName(set.name));
+      return !duplicate || known || args.includeSpecial;
+    });
+    return visible.slice(0, Math.max(0, args.sets));
+  })();
+
+  console.log(
+    `Sets encontrados: ${sets.length} (${pool.length} ${args.allLanguages ? 'no total' : 'em inglês'}) · selecionados: ${selected.length}`,
   );
-  const selected =
-    args.setCodes.length > 0
-      ? sorted.filter((set) =>
-          args.setCodes.includes((set.set_code ?? '').toUpperCase()) ||
-          args.setCodes.includes(set.set_id),
-        )
-      : sorted.slice(0, Math.max(0, args.sets));
-
-  console.log(`Sets encontrados: ${sets.length} · selecionados: ${selected.length}`);
-
   const reports: SetReport[] = [];
   let stopped: string | null = null;
 
@@ -708,7 +776,7 @@ async function main(): Promise<void> {
     reports.push(plan.report);
     console.log(
       `\n${set.name} (${setInfo.setCode ?? set.set_id}) — PokéWallet ${plan.report.pokewalletCards} cartas · ` +
-        `casadas ${plan.report.matched} · faltando ${plan.report.missing}`,
+        `casadas ${plan.report.matched} · faltando ${plan.report.missing} · preços ${plan.report.prices}`,
     );
     if (plan.report.missingSamples.length > 0) {
       console.log(
@@ -717,6 +785,9 @@ async function main(): Promise<void> {
           .map((sample) => `${sample.number} ${sample.name}`)
           .join(' · ')}`,
       );
+    }
+    if (plan.report.prices === 0) {
+      console.log('  (endpoint de sets não traz preços; os preços do TCGdex são mantidos)');
     }
 
     if (args.apply) {

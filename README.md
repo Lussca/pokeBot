@@ -112,6 +112,13 @@ npm run sync -- --set=ASC,MEG --apply
   (o comando `sync` lê esse arquivo automaticamente).
 - Quando a chave não existe, o limite acaba (429) ou chega na reserva
   (`--reserve=10`), o sync **para** e o banco TCGdex segue intacto e em uso.
+- O endpoint de sets do PokéWallet **não retorna preços** (só o `/cards/:id`, uma
+  requisição por carta); por isso o sync mantém os preços do TCGdex e usa o
+  PokéWallet para cobertura e textos.
+- Por padrão só entram sets **em inglês** e sem nome especial (Extended Art, Prize
+  Pack, Gem Pack). Use `--all-languages` / `--include-special` para incluir.
+- Códigos duplicados (ex.: `30C` do set principal e da Classic Collection) usam o
+  set que já existe na base, para não misturar numerações.
 - O relatório fica em `packages/cards/data/pokewallet-report.json`.
 - Cartas que faltam entram com id `pw-<hash>`; as existentes mantêm id e nome PT e
   recebem os preços/textos ausentes. A legalidade Standard é recalculada no fim.
