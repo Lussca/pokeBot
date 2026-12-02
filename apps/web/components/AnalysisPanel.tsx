@@ -7,8 +7,14 @@ interface AnalysisPanelProps {
   busy: boolean;
 }
 
-function pct(value: number): string {
+function pct(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
   return `${(value * 100).toFixed(1)}%`;
+}
+
+function decimal(value: number | null | undefined, digits = 2): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
+  return value.toFixed(digits);
 }
 
 function money(value: number, currency: string): string {
@@ -173,7 +179,7 @@ export function AnalysisPanel({ analysis, busy }: AnalysisPanelProps) {
             </div>
             <Bar value={consistency.pOpeningBasic} />
             <p className="mt-1 text-[10px] text-neutral-600">
-              {consistency.basics} básicos · {consistency.expectedMulligans.toFixed(2)} mulligans
+              {consistency.basics} básicos · {decimal(consistency.expectedMulligans)} mulligans
               esperados
             </p>
           </div>

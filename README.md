@@ -164,11 +164,15 @@ TypeScript roda direto no Node 24 nos pacotes; o app Next compila com SWC/Turbop
   (hoje H/I/J); e data de lançamento para expansões principais **sem marca**
   (ex.: Delta Reign `me06`, 06/11/2026). O relatório avisa quando a legalidade foi
   inferida. Sets promocionais/coleções não entram pela regra de data.
-- **Legalidade por carta, não por impressão**: uma carta é legal se qualquer impressão
-  tiver marca válida (H/I/J). Assim, o `Judge SVI 176` (marca G) é jogável porque existe
-  a reimpressão `POR 076` (marca J). O seletor de impressão mostra `Standard`,
-  `reimpressão` ou `fora` em cada edição, e a busca "Somente Standard" inclui todas as
-  impressões de uma carta legal.
+- **Legalidade por carta, não por impressão**: uma carta é legal se uma impressão da
+  **mesma carta** (mesmo nome **e mesmo efeito/ataques**) tiver marca válida (H/I/J).
+  Assim, o `Judge SVI 176` (marca G) é jogável porque existe a reimpressão `POR 076`
+  (marca J). O seletor de impressão mostra `Standard`, `reimpressão` ou `fora` em cada
+  edição, e a busca "Somente Standard" inclui todas as impressões de uma carta legal.
+- **Mesmo nome ≠ mesma carta**: cartas diferentes que compartilham o nome (ex.: os
+  vários `Victini`, com ataques diferentes) são identidades separadas. O seletor de
+  impressão só mistura reimpressões de verdade; as demais aparecem em "outras cartas
+  chamadas …" e não são marcadas como `reimpressão`.
 - ACE SPEC e Radiant são detectados pela `rarity` (`ACE SPEC Rare`, `Radiant Rare`),
   agregando por nome — reprints herdam a regra.
 - Preço do deck usa a **variante mais barata por fonte** (EUR e USD separados).

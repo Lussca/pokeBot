@@ -38,6 +38,10 @@ export interface Printing {
   rarity: string | null;
   usd: number | null;
   eur: number | null;
+  /** Mesma carta (nome + efeito) da impressão escolhida. */
+  sameCard?: boolean;
+  /** Alguma impressão desta carta (mesmo efeito) é Standard. */
+  cardLegal?: boolean;
 }
 
 export interface DeckEntryInput {

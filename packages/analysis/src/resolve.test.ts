@@ -104,6 +104,29 @@ const cards: CardRecord[] = [
     standard: false,
     regulationMark: 'G',
   }),
+  card({
+    id: 'victini-old',
+    name: 'Victini',
+    category: 'pokemon',
+    stage: 'basic',
+    hp: 70,
+    text: 'V-create 100 If you have 4 or fewer Benched Pokémon, this attack does nothing.',
+    setCode: 'NVI',
+    localId: '15',
+    standard: false,
+    regulationMark: 'D',
+  }),
+  card({
+    id: 'victini-new',
+    name: 'Victini',
+    category: 'pokemon',
+    stage: 'basic',
+    hp: 80,
+    text: 'Victory Cheer Attacks used by your Evolution {R} Pokémon do 10 more damage.',
+    setCode: 'SSP',
+    localId: '021',
+    standard: true,
+  }),
 ];
 
 const roles = new Map<string, string[]>([
@@ -180,6 +203,13 @@ test('impressão antiga é legal se outra impressão da carta é Standard', () =
 test('carta sem nenhuma impressão legal continua fora', () => {
   const list = parseDeckList('4 Ancient Trainer OLD 001');
   const { entries } = resolveDeckList(list, store);
+  assert.equal(entries[0]?.card?.standard, false);
+});
+
+test('mesmo nome com efeito diferente não conta como reimpressão', () => {
+  const list = parseDeckList('1 Victini NVI 15');
+  const { entries } = resolveDeckList(list, store);
+  assert.equal(entries[0]?.card?.id, 'victini-old');
   assert.equal(entries[0]?.card?.standard, false);
 });
 

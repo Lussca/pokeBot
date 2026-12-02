@@ -36,7 +36,8 @@ export function Builder() {
     open: boolean;
     name: string | null;
     entryIndex: number | null;
-  }>({ open: false, name: null, entryIndex: null });
+    ref: { setCode: string | null; localId: string | null } | null;
+  }>({ open: false, name: null, entryIndex: null, ref: null });
   const [playbookOpen, setPlaybookOpen] = useState(false);
   const [improveOpen, setImproveOpen] = useState(false);
   const [undoEntries, setUndoEntries] = useState<DeckEntryInput[] | null>(null);
@@ -187,7 +188,12 @@ export function Builder() {
   }, [analysis]);
 
   const openPickerForSearch = useCallback((card: SearchCard) => {
-    setPicker({ open: true, name: card.name, entryIndex: null });
+    setPicker({
+      open: true,
+      name: card.name,
+      entryIndex: null,
+      ref: { setCode: card.setCode, localId: card.localId },
+    });
   }, []);
 
   const openPickerForEntry = useCallback(
@@ -195,7 +201,12 @@ export function Builder() {
       const entry = entries[index];
       if (!entry) return;
       const resolved = viewsByName[entry.name.toLowerCase()]?.name ?? entry.name;
-      setPicker({ open: true, name: resolved, entryIndex: index });
+      setPicker({
+        open: true,
+        name: resolved,
+        entryIndex: index,
+        ref: { setCode: entry.setCode ?? null, localId: entry.localId ?? null },
+      });
     },
     [entries, viewsByName],
   );
@@ -203,7 +214,7 @@ export function Builder() {
   const applyPrinting = useCallback(
     (printing: Printing) => {
       const index = picker.entryIndex;
-      setPicker({ open: false, name: null, entryIndex: null });
+      setPicker({ open: false, name: null, entryIndex: null, ref: null });
 
       if (index !== null) {
         setEntries((previous) =>
@@ -374,15 +385,8 @@ export function Builder() {
       <PrintingPicker
         open={picker.open}
         cardName={picker.name}
-        current={
-          picker.entryIndex !== null
-            ? {
-                setCode: entries[picker.entryIndex]?.setCode ?? null,
-                localId: entries[picker.entryIndex]?.localId ?? null,
-              }
-            : null
-        }
-        onClose={() => setPicker((current) => ({ ...current, open: false }))}
+        current={picker.ref}
+        onClose={() => setPicker((current) => ({ ...current, open: false, ref: null }))}
         onSelect={applyPrinting}
       />
 

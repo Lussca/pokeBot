@@ -7,12 +7,14 @@ export const dynamic = 'force-dynamic';
 export function GET(request: Request): NextResponse {
   const url = new URL(request.url);
   const name = (url.searchParams.get('name') ?? '').trim();
+  const setCode = (url.searchParams.get('set') ?? '').trim();
+  const localId = (url.searchParams.get('num') ?? '').trim();
 
   if (name === '') {
     return NextResponse.json({ items: [] });
   }
 
-  const items = listPrintings(name).map((printing) => ({
+  const items = listPrintings(name, { setCode, localId }).map((printing) => ({
     id: printing.id,
     name: printing.name,
     namePt: printing.namePt,
@@ -27,6 +29,8 @@ export function GET(request: Request): NextResponse {
     rarity: printing.rarity,
     usd: printing.usd,
     eur: printing.eur,
+    sameCard: printing.sameCard,
+    cardLegal: printing.cardLegal,
   }));
 
   return NextResponse.json({ items });

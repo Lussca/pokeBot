@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { normalizeCardName } from '@pokebot/rules';
+import { cardFingerprint, normalizeCardName } from '@pokebot/rules';
 import type { CardCategory } from '@pokebot/rules';
 
 export interface CardRecord {
@@ -24,6 +24,8 @@ export interface CardRecord {
   hp: number | null;
   text: string;
   attacks: Array<{ cost?: string[] }>;
+  /** Identidade funcional (reimpressões compartilham). Calculada na leitura do banco. */
+  fingerprint?: string;
 }
 
 export interface PriceInfo {
@@ -46,8 +48,8 @@ export interface CardStore {
   rolesOf(cardId: string): string[];
   pricesOf(cardId: string): PriceInfo[];
   flagsOf(card: CardRecord): CardFlags;
-  /** Uma carta é legal se qualquer impressão dela for legal (reimpressão vale). */
-  isNameLegal(name: string): boolean;
+  /** Uma carta é legal se uma impressão da MESMA carta (nome + efeito) for legal. */
+  isCardLegal(card: CardRecord): boolean;
   /** Nomes de cartas Standard que têm determinado papel (para exemplos nos avisos). */
   examplesOfRole(role: string): string[];
 }
@@ -90,7 +92,7 @@ export function createStore(
   const aceSpecNames = new Set<string>();
   const radiantNames = new Set<string>();
   const prismNames = new Set<string>();
-  const legalNames = new Set<string>();
+  const legalIdentities = new Set<string>();
   const roleExamples = new Map<string, Set<string>>();
 
   for (const card of cards) {
@@ -112,7 +114,7 @@ export function createStore(
       }
     }
 
-    if (card.standard) legalNames.add(key);
+    if (card.standard) legalIdentities.add(identityOf(card));
 
     if (card.standard) {
       for (const role of rolesByCard.get(card.id) ?? []) {
@@ -135,7 +137,7 @@ export function createStore(
       byName.get(normalizeCardName(name)) ?? byNamePt.get(normalizeCardName(name)) ?? [],
     rolesOf: (cardId) => [...(rolesByCard.get(cardId) ?? [])],
     pricesOf: (cardId) => [...(pricesByCard.get(cardId) ?? [])],
-    isNameLegal: (name) => legalNames.has(normalizeCardName(name)),
+    isCardLegal: (card) => card.standard || legalIdentities.has(identityOf(card)),
     examplesOfRole: (role) => [...(roleExamples.get(role) ?? [])].sort(),
     flagsOf: (card) => {
       const key = normalizeCardName(card.name);
@@ -147,6 +149,24 @@ export function createStore(
       };
     },
   };
+}
+
+/** Identidade da carta; usa a pré-calculada do banco ou deriva dos campos. */
+function identityOf(card: CardRecord): string {
+  return (
+    card.fingerprint ??
+    cardFingerprint({
+      name: card.name,
+      category: card.category,
+      hp: card.hp,
+      stage: card.stage,
+      evolvesFrom: card.evolvesFrom,
+      trainerType: card.trainerType,
+      energyType: card.energyType,
+      text: card.text,
+      attacks: JSON.stringify(card.attacks),
+    })
+  );
 }
 
 interface CardRow {
@@ -170,6 +190,7 @@ interface CardRow {
   text: string | null;
   image_base: string | null;
   attacks: string | null;
+  abilities: string | null;
 }
 
 export function openSqliteStore(file: string): CardStore {
@@ -179,7 +200,7 @@ export function openSqliteStore(file: string): CardStore {
     .prepare(
       `SELECT id, name, name_pt, local_id, set_id, set_name, set_code, category, trainer_type,
               energy_type, stage, evolves_from, standard, standard_inferred, expanded,
-              rarity, hp, text, image_base, attacks
+              rarity, hp, text, image_base, attacks, abilities
          FROM cards`,
     )
     .all()
@@ -207,6 +228,18 @@ export function openSqliteStore(file: string): CardStore {
         hp: r.hp,
         text: r.text ?? '',
         attacks: parseAttacks(r.attacks),
+        fingerprint: cardFingerprint({
+          name: r.name,
+          category: r.category,
+          hp: r.hp,
+          stage: r.stage,
+          evolvesFrom: r.evolves_from,
+          trainerType: r.trainer_type,
+          energyType: r.energy_type,
+          text: r.text,
+          attacks: r.attacks,
+          abilities: r.abilities,
+        }),
       };
     });
 

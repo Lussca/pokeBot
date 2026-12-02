@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { fetchPrintingsApi } from '@/lib/client';
 import type { Printing } from '@/lib/types';
 
@@ -28,6 +28,9 @@ export function PrintingPicker({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const setCode = current?.setCode ?? null;
+  const localId = current?.localId ?? null;
+
   useEffect(() => {
     if (!open || !cardName) return;
     let cancelled = false;
@@ -37,7 +40,7 @@ export function PrintingPicker({
     setError(null);
     setItems([]);
 
-    fetchPrintingsApi(cardName, controller.signal)
+    fetchPrintingsApi(cardName, { setCode, localId }, controller.signal)
       .then((data) => {
         if (!cancelled) setItems(data);
       })
@@ -52,15 +55,80 @@ export function PrintingPicker({
       cancelled = true;
       controller.abort();
     };
-  }, [open, cardName]);
+  }, [open, cardName, setCode, localId]);
 
   if (!open || !cardName) return null;
 
-  const nameLegal = items.some((printing) => printing.standard);
   const displayName = items[0]?.namePt ?? cardName;
+  const mainItems = items.filter((printing) => printing.sameCard !== false);
+  const otherItems = items.filter((printing) => printing.sameCard === false);
 
   const isCurrent = (printing: Printing): boolean =>
     current?.setCode === printing.setCode && current?.localId === printing.localId;
+
+  const renderPrinting = (printing: Printing): ReactNode => (
+    <li key={printing.id}>
+      <button
+        type="button"
+        onClick={() => onSelect(printing)}
+        className={`flex w-full items-center gap-3 rounded-lg border p-2 text-left transition ${
+          isCurrent(printing)
+            ? 'border-emerald-500/60 bg-emerald-500/10'
+            : 'border-transparent hover:border-neutral-700 hover:bg-neutral-800/60'
+        }`}
+      >
+        <div className="h-14 w-10 shrink-0 overflow-hidden rounded bg-neutral-800">
+          {printing.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={printing.image}
+              alt=""
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          ) : null}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-neutral-100">
+              {printing.setCode ?? '—'} {printing.localId ?? ''}
+            </span>
+            {printing.regulationMark && (
+              <span className="rounded border border-neutral-700 px-1 text-[10px] text-neutral-400">
+                {printing.regulationMark}
+              </span>
+            )}
+            {printing.standard ? (
+              <span className="rounded bg-emerald-500/15 px-1 text-[10px] text-emerald-300">
+                Standard
+              </span>
+            ) : printing.cardLegal ? (
+              <span
+                className="rounded bg-amber-500/15 px-1 text-[10px] text-amber-300"
+                title="Impressão com marca antiga, mas esta mesma carta tem impressão legal."
+              >
+                reimpressão
+              </span>
+            ) : (
+              <span className="rounded bg-red-500/15 px-1 text-[10px] text-red-300">
+                fora
+              </span>
+            )}
+            {isCurrent(printing) && (
+              <span className="text-[10px] text-emerald-400">atual</span>
+            )}
+          </div>
+          <p className="truncate text-[11px] text-neutral-500">
+            {printing.setName ?? ''}
+            {printing.rarity ? ` · ${printing.rarity}` : ''}
+          </p>
+        </div>
+
+        <span className="shrink-0 text-[11px] text-neutral-400">{usd(printing.usd)}</span>
+      </button>
+    </li>
+  );
 
   return (
     <div
@@ -79,7 +147,7 @@ export function PrintingPicker({
           <div>
             <h2 className="text-sm font-semibold text-neutral-100">{displayName}</h2>
             <p className="text-[11px] text-neutral-500">
-              Uma carta é legal se qualquer impressão tiver marca válida (H/I/J).
+              Impressões da mesma carta (nome + efeito). Legal se alguma tiver marca válida (H/I/J).
             </p>
           </div>
           <button
@@ -99,73 +167,19 @@ export function PrintingPicker({
             <p className="p-4 text-center text-xs text-neutral-500">Nenhuma impressão encontrada.</p>
           )}
 
-          <ul className="space-y-1">
-            {items.map((printing) => (
-              <li key={printing.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(printing)}
-                  className={`flex w-full items-center gap-3 rounded-lg border p-2 text-left transition ${
-                    isCurrent(printing)
-                      ? 'border-emerald-500/60 bg-emerald-500/10'
-                      : 'border-transparent hover:border-neutral-700 hover:bg-neutral-800/60'
-                  }`}
-                >
-                  <div className="h-14 w-10 shrink-0 overflow-hidden rounded bg-neutral-800">
-                    {printing.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={printing.image}
-                        alt=""
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : null}
-                  </div>
+          <ul className="space-y-1">{mainItems.map(renderPrinting)}</ul>
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-neutral-100">
-                        {printing.setCode ?? '—'} {printing.localId ?? ''}
-                      </span>
-                      {printing.regulationMark && (
-                        <span className="rounded border border-neutral-700 px-1 text-[10px] text-neutral-400">
-                          {printing.regulationMark}
-                        </span>
-                      )}
-                      {printing.standard ? (
-                        <span className="rounded bg-emerald-500/15 px-1 text-[10px] text-emerald-300">
-                          Standard
-                        </span>
-                      ) : nameLegal ? (
-                        <span
-                          className="rounded bg-amber-500/15 px-1 text-[10px] text-amber-300"
-                          title="Impressão com marca antiga, mas a carta é legal por causa de outra impressão."
-                        >
-                          reimpressão
-                        </span>
-                      ) : (
-                        <span className="rounded bg-red-500/15 px-1 text-[10px] text-red-300">
-                          fora
-                        </span>
-                      )}
-                      {isCurrent(printing) && (
-                        <span className="text-[10px] text-emerald-400">atual</span>
-                      )}
-                    </div>
-                    <p className="truncate text-[11px] text-neutral-500">
-                      {printing.setName ?? ''}
-                      {printing.rarity ? ` · ${printing.rarity}` : ''}
-                    </p>
-                  </div>
-
-                  <span className="shrink-0 text-[11px] text-neutral-400">
-                    {usd(printing.usd)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {otherItems.length > 0 && (
+            <details className="mt-2 rounded-lg border border-neutral-800">
+              <summary className="cursor-pointer px-2 py-1.5 text-[11px] text-neutral-400">
+                Outras cartas chamadas {displayName} ({otherItems.length})
+              </summary>
+              <p className="px-2 text-[10px] text-neutral-600">
+                Mesmo nome, efeito diferente — não são reimpressões desta carta.
+              </p>
+              <ul className="space-y-1 p-1">{otherItems.map(renderPrinting)}</ul>
+            </details>
+          )}
         </div>
       </div>
     </div>

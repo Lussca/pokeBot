@@ -1,5 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { resolve } from 'node:path';
+import { cardFingerprint } from '@pokebot/rules';
 
 export interface SearchFilters {
   q?: string;
@@ -121,7 +122,39 @@ export function searchCards(filters: SearchFilters): { items: CardRow[]; total: 
     printings: Number(row['printings'] ?? 1),
   }));
 
+  // Conta edições por identidade (nome + efeito), não por nome.
+  fillPrintingCounts(connection, items);
+
   return { items, total: Number(totalRow?.n ?? 0) };
+}
+
+/** `printings` = número de impressões da mesma carta (mesmo nome + efeito). */
+function fillPrintingCounts(connection: DatabaseSync, items: CardRow[]): void {
+  if (items.length === 0) return;
+
+  const names = [...new Set(items.map((item) => item.name))];
+  const placeholders = names.map(() => '?').join(', ');
+  const related = connection
+    .prepare(
+      `SELECT id, name, category, hp, stage, evolves_from, trainer_type, energy_type, text, attacks, abilities
+         FROM cards WHERE name IN (${placeholders})`,
+    )
+    .all(...names) as Array<Record<string, unknown>>;
+
+  const counts = new Map<string, number>();
+  const fingerprintById = new Map<string, string>();
+  for (const row of related) {
+    const name = String(row['name']);
+    const fingerprint = fingerprintOfRow(row);
+    fingerprintById.set(String(row['id']), fingerprint);
+    const key = `${name}|${fingerprint}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  for (const item of items) {
+    const fingerprint = fingerprintById.get(item.id);
+    item.printings = fingerprint ? (counts.get(`${item.name}|${fingerprint}`) ?? 1) : 1;
+  }
 }
 
 export function imageUrl(base: string | null, size: 'low' | 'high' = 'low'): string | null {
@@ -143,10 +176,56 @@ export interface PrintingRow {
   rarity: string | null;
   usd: number | null;
   eur: number | null;
+  /** true quando é a mesma carta (nome + efeito) da impressão de referência. */
+  sameCard: boolean;
+  /** true quando alguma impressão desta carta (mesmo efeito) é Standard. */
+  cardLegal: boolean;
 }
 
-/** Todas as impressões de uma carta, com a impressão mais recente/legal primeiro. */
-export function listPrintings(name: string): PrintingRow[] {
+export interface PrintingReference {
+  setCode?: string | null;
+  localId?: string | null;
+}
+
+/** Compara números de coleção ignorando zeros à esquerda ("001" == "1"). */
+function normalizeLocalId(value: string): string {
+  const trimmed = value.trim();
+  return /^\d+$/.test(trimmed) ? String(Number(trimmed)) : trimmed.toLowerCase();
+}
+
+function sameSetLocal(
+  row: Record<string, unknown>,
+  reference: PrintingReference,
+): boolean {
+  const setCode = reference.setCode ? String(reference.setCode).trim().toUpperCase() : '';
+  const localId = reference.localId ? normalizeLocalId(String(reference.localId)) : '';
+  if (!setCode || !localId) return false;
+  const rowSet = row['set_code'] ? String(row['set_code']).trim().toUpperCase() : '';
+  const rowLocal = row['local_id'] ? normalizeLocalId(String(row['local_id'])) : '';
+  return rowSet === setCode && rowLocal === localId;
+}
+
+/** Identidade funcional da impressão (reimpressões compartilham). */
+function fingerprintOfRow(row: Record<string, unknown>): string {
+  return cardFingerprint({
+    name: row['name'] ? String(row['name']) : '',
+    category: row['category'] ? String(row['category']) : '',
+    hp: row['hp'] === null || row['hp'] === undefined ? null : Number(row['hp']),
+    stage: row['stage'] ? String(row['stage']) : null,
+    evolvesFrom: row['evolves_from'] ? String(row['evolves_from']) : null,
+    trainerType: row['trainer_type'] ? String(row['trainer_type']) : null,
+    energyType: row['energy_type'] ? String(row['energy_type']) : null,
+    text: row['text'] ? String(row['text']) : null,
+    attacks: row['attacks'] ? String(row['attacks']) : null,
+    abilities: row['abilities'] ? String(row['abilities']) : null,
+  });
+}
+
+/**
+ * Impressões da MESMA carta (nome + efeito). Cartas diferentes que só
+ * compartilham o nome (ex.: os vários Victini) não entram.
+ */
+export function listPrintings(name: string, reference?: PrintingReference): PrintingRow[] {
   // Energia básica aparece com dois nomes na base ("Fire Energy" / "Basic Fire Energy").
   const base = name.replace(/^Basic\s+/i, '').trim();
   const alias = `Basic ${base}`;
@@ -154,6 +233,7 @@ export function listPrintings(name: string): PrintingRow[] {
   const rows = db()
     .prepare(
       `SELECT c.id, c.name, c.name_pt, c.image_base, c.set_code, c.local_id, c.set_name, c.category,
+              c.hp, c.stage, c.evolves_from, c.trainer_type, c.energy_type, c.text, c.attacks, c.abilities,
               c.regulation_mark, c.standard, c.standard_inferred, c.rarity,
               (SELECT MIN(p.trend) FROM card_prices p
                 WHERE p.card_id = c.id AND p.source = 'tcgplayer' AND p.trend IS NOT NULL) AS usd,
@@ -167,20 +247,44 @@ export function listPrintings(name: string): PrintingRow[] {
     )
     .all(name, name, base, base, alias, alias) as Array<Record<string, unknown>>;
 
-  return rows.map((row) => ({
-    id: String(row['id']),
-    name: String(row['name']),
-    namePt: row['name_pt'] ? String(row['name_pt']) : null,
-    imageBase: row['image_base'] ? String(row['image_base']) : null,
-    setCode: row['set_code'] ? String(row['set_code']) : null,
-    localId: row['local_id'] ? String(row['local_id']) : null,
-    setName: row['set_name'] ? String(row['set_name']) : null,
-    category: String(row['category']) as PrintingRow['category'],
-    regulationMark: row['regulation_mark'] ? String(row['regulation_mark']) : null,
-    standard: Number(row['standard']) === 1,
-    standardInferred: Number(row['standard_inferred']) === 1,
-    rarity: row['rarity'] ? String(row['rarity']) : null,
-    usd: row['usd'] === null ? null : Number(row['usd']),
-    eur: row['eur'] === null ? null : Number(row['eur']),
-  }));
+  const enriched = rows.map((row) => ({ row, fingerprint: fingerprintOfRow(row) }));
+
+  const referenced =
+    reference && reference.setCode && reference.localId
+      ? enriched.find((item) => sameSetLocal(item.row, reference))
+      : undefined;
+  // Sem referência (ou referência não encontrada), usa a impressão preferida
+  // (a primeira da ordenação: Standard primeiro).
+  const target = referenced?.fingerprint ?? enriched[0]?.fingerprint ?? null;
+
+  const legalCards = new Set(
+    enriched
+      .filter((item) => Number(item.row['standard']) === 1)
+      .map((item) => item.fingerprint),
+  );
+
+  // Mesma carta primeiro; demais cartas com o mesmo nome ficam no fim, marcadas.
+  return [...enriched]
+    .sort(
+      (a, b) =>
+        Number(b.fingerprint === target) - Number(a.fingerprint === target),
+    )
+    .map(({ row, fingerprint }) => ({
+      id: String(row['id']),
+      name: String(row['name']),
+      namePt: row['name_pt'] ? String(row['name_pt']) : null,
+      imageBase: row['image_base'] ? String(row['image_base']) : null,
+      setCode: row['set_code'] ? String(row['set_code']) : null,
+      localId: row['local_id'] ? String(row['local_id']) : null,
+      setName: row['set_name'] ? String(row['set_name']) : null,
+      category: String(row['category']) as PrintingRow['category'],
+      regulationMark: row['regulation_mark'] ? String(row['regulation_mark']) : null,
+      standard: Number(row['standard']) === 1,
+      standardInferred: Number(row['standard_inferred']) === 1,
+      rarity: row['rarity'] ? String(row['rarity']) : null,
+      usd: row['usd'] === null ? null : Number(row['usd']),
+      eur: row['eur'] === null ? null : Number(row['eur']),
+      sameCard: fingerprint === target,
+      cardLegal: legalCards.has(fingerprint),
+    }));
 }

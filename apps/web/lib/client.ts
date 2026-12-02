@@ -37,9 +37,13 @@ export async function analyzeApi(
 
 export async function fetchPrintingsApi(
   name: string,
+  reference?: { setCode?: string | null; localId?: string | null },
   signal?: AbortSignal,
 ): Promise<Printing[]> {
-  const response = await fetch(`/api/printings?name=${encodeURIComponent(name)}`, { signal });
+  const params = new URLSearchParams({ name });
+  if (reference?.setCode) params.set('set', reference.setCode);
+  if (reference?.localId) params.set('num', reference.localId);
+  const response = await fetch(`/api/printings?${params.toString()}`, { signal });
   if (!response.ok) throw new Error(`Impressões falharam (${response.status})`);
   const data = (await response.json()) as { items: Printing[] };
   return data.items;
