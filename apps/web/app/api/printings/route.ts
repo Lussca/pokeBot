@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { imageUrl, listPrintings } from '@/lib/db';
+import { listPrintings } from '@/lib/db';
+import { cardImageUrl } from '@/lib/images';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,7 +19,7 @@ export function GET(request: Request): NextResponse {
     id: printing.id,
     name: printing.name,
     namePt: printing.namePt,
-    image: imageUrl(printing.imageBase),
+    image: cardImageUrl(printing.imageBase, printing.setId, printing.localId),
     setCode: printing.setCode,
     localId: printing.localId,
     setName: printing.setName,

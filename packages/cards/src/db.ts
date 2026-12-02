@@ -34,7 +34,10 @@ CREATE TABLE IF NOT EXISTS cards (
   image_base      TEXT,
   release_date    TEXT,
   text            TEXT,
-  updated_at      TEXT
+  updated_at      TEXT,
+  source          TEXT,
+  source_id       TEXT,
+  source_updated_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_cards_standard ON cards(standard);
@@ -95,13 +98,44 @@ CREATE TABLE IF NOT EXISTS meta_snapshots (
   archetypes  INTEGER,
   source      TEXT
 );
+
+CREATE TABLE IF NOT EXISTS sync_state (
+  source         TEXT PRIMARY KEY,
+  last_set       TEXT,
+  remaining_hour INTEGER,
+  remaining_day  INTEGER,
+  updated_at     TEXT,
+  notes          TEXT
+);
 `;
+
+/** Adiciona uma coluna se o banco antigo ainda não a tiver. */
+function ensureColumn(db: DatabaseSync, table: string, column: string, type: string): void {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  if (!columns.some((entry) => entry.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  }
+}
 
 export function openDb(file: string): DatabaseSync {
   mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec(SCHEMA);
+  // Migração para bancos criados antes da integração com outras fontes.
+  ensureColumn(db, 'cards', 'source', 'TEXT');
+  ensureColumn(db, 'cards', 'source_id', 'TEXT');
+  ensureColumn(db, 'cards', 'source_updated_at', 'TEXT');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sync_state (
+      source         TEXT PRIMARY KEY,
+      last_set       TEXT,
+      remaining_hour INTEGER,
+      remaining_day  INTEGER,
+      updated_at     TEXT,
+      notes          TEXT
+    );
+  `);
   return db;
 }
 
@@ -117,8 +151,8 @@ export function replaceCards(db: DatabaseSync, rows: readonly IngestRow[]): void
       id, name, name_pt, local_id, set_id, set_name, set_code, serie_id, category, trainer_type, energy_type,
       stage, evolves_from, suffix, hp, retreat, types, attacks, abilities, effect,
       regulation_mark, standard, standard_inferred, expanded, rarity, image_base,
-      release_date, text, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      release_date, text, updated_at, source, source_id, source_updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'tcgdex', NULL, ?)
   `);
   const insertPrice = db.prepare(`
     INSERT OR REPLACE INTO card_prices
@@ -162,6 +196,7 @@ export function replaceCards(db: DatabaseSync, rows: readonly IngestRow[]): void
         card.imageBase,
         card.releaseDate,
         card.text,
+        card.updatedAt,
         card.updatedAt,
       );
       for (const price of prices) {

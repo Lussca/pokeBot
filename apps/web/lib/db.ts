@@ -17,6 +17,7 @@ export interface CardRow {
   name: string;
   namePt: string | null;
   imageBase: string | null;
+  setId: string | null;
   setCode: string | null;
   localId: string | null;
   setName: string | null;
@@ -89,7 +90,7 @@ export function searchCards(filters: SearchFilters): { items: CardRow[]; total: 
   const rows = connection
     .prepare(
       `WITH filtered AS (
-         SELECT c.id, c.name, c.name_pt, c.image_base, c.set_code, c.local_id, c.set_name, c.category,
+         SELECT c.id, c.name, c.name_pt, c.image_base, c.set_id, c.set_code, c.local_id, c.set_name, c.category,
                 c.trainer_type, c.stage, c.regulation_mark, c.standard,
                 (SELECT MIN(p.trend) FROM card_prices p
                   WHERE p.card_id = c.id AND p.source = 'tcgplayer' AND p.trend IS NOT NULL) AS usd,
@@ -109,6 +110,7 @@ export function searchCards(filters: SearchFilters): { items: CardRow[]; total: 
     name: String(row['name']),
     namePt: row['name_pt'] ? String(row['name_pt']) : null,
     imageBase: row['image_base'] ? String(row['image_base']) : null,
+    setId: row['set_id'] ? String(row['set_id']) : null,
     setCode: row['set_code'] ? String(row['set_code']) : null,
     localId: row['local_id'] ? String(row['local_id']) : null,
     setName: row['set_name'] ? String(row['set_name']) : null,
@@ -155,6 +157,7 @@ function fillPrintingCounts(connection: DatabaseSync, items: CardRow[]): void {
   }
 }
 
+/** @deprecated use `cardImageUrl` de `lib/images.ts`. */
 export function imageUrl(base: string | null, size: 'low' | 'high' = 'low'): string | null {
   return base ? `${base}/${size}.webp` : null;
 }
@@ -164,6 +167,7 @@ export interface PrintingRow {
   name: string;
   namePt: string | null;
   imageBase: string | null;
+  setId: string | null;
   setCode: string | null;
   localId: string | null;
   setName: string | null;
@@ -244,7 +248,7 @@ export function listPrintings(name: string, reference?: PrintingReference): Prin
 
   const rows = db()
     .prepare(
-      `SELECT c.id, c.name, c.name_pt, c.image_base, c.set_code, c.local_id, c.set_name, c.category,
+      `SELECT c.id, c.name, c.name_pt, c.image_base, c.set_id, c.set_code, c.local_id, c.set_name, c.category,
               c.hp, c.stage, c.evolves_from, c.trainer_type, c.energy_type, c.text, c.attacks, c.abilities,
               c.regulation_mark, c.standard, c.standard_inferred, c.rarity,
               (SELECT MIN(p.trend) FROM card_prices p
@@ -294,6 +298,7 @@ export function listPrintings(name: string, reference?: PrintingReference): Prin
         name: String(row['name']),
         namePt: row['name_pt'] ? String(row['name_pt']) : null,
         imageBase: row['image_base'] ? String(row['image_base']) : null,
+        setId: row['set_id'] ? String(row['set_id']) : null,
         setCode: row['set_code'] ? String(row['set_code']) : null,
         localId: row['local_id'] ? String(row['local_id']) : null,
         setName: row['set_name'] ? String(row['set_name']) : null,

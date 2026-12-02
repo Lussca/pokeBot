@@ -7,7 +7,8 @@
   "scripts": {
     "ingest": "node --no-warnings src/ingest.ts",
     "stats": "node --no-warnings src/stats.ts",
-    "test": "node --no-warnings --test src/normalize.test.ts src/roles.test.ts src/standard.test.ts",
+    "sync": "node --no-warnings --env-file-if-exists=../../apps/web/.env.local src/pokewallet-sync.ts",
+    "test": "node --no-warnings --test src/normalize.test.ts src/roles.test.ts src/standard.test.ts src/pokewallet.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   }
 }

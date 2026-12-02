@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { imageUrl, searchCards } from '@/lib/db';
+import { searchCards } from '@/lib/db';
+import { cardImageUrl } from '@/lib/images';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,7 @@ export function GET(request: Request): NextResponse {
     total,
     items: items.map((item) => ({
       ...item,
-      image: imageUrl(item.imageBase),
+      image: cardImageUrl(item.imageBase, item.setId, item.localId),
       imageBase: undefined,
     })),
   });}

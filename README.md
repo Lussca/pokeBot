@@ -91,10 +91,30 @@ CLI e verificações:
 npm run stats
 npm run deck -- packages/analysis/fixtures/dragapult.txt
 npm run deck -- minha-lista.txt --json
-npm test            # 97 testes
+npm test            # 116 testes
 npm run typecheck
 npm run build
 ```
+
+### Atualizar/completar o catálogo com o PokéWallet (opcional)
+
+O TCGdex continua sendo a base e o fallback. Com uma chave grátis do PokéWallet
+(1.000 requisições/dia), dá para atualizar preços, completar textos e adicionar cartas
+que faltam no TCGdex:
+
+```bash
+npm run sync -- --sets=3            # dry-run: mostra o que mudaria (não grava)
+npm run sync -- --sets=3 --apply    # grava (uma transação por set)
+npm run sync -- --set=ASC,MEG --apply
+```
+
+- A chave fica em `apps/web/.env.local`: `POKEWALLET_API_KEY=pk_live_...`
+  (o comando `sync` lê esse arquivo automaticamente).
+- Quando a chave não existe, o limite acaba (429) ou chega na reserva
+  (`--reserve=10`), o sync **para** e o banco TCGdex segue intacto e em uso.
+- O relatório fica em `packages/cards/data/pokewallet-report.json`.
+- Cartas que faltam entram com id `pw-<hash>`; as existentes mantêm id e nome PT e
+  recebem os preços/textos ausentes. A legalidade Standard é recalculada no fim.
 
 Variáveis de ambiente:
 
@@ -105,6 +125,8 @@ Variáveis de ambiente:
 | `POKEBOT_CACHE` | `packages/cards/.cache` | Cache HTTP em disco |
 | `TCGDEX_CONCURRENCY` | `12` | Requisições paralelas |
 | `TCGDEX_BASE` | `https://api.tcgdex.net/v2/en` | Base da API (permite trocar idioma) |
+| `POKEWALLET_API_KEY` | — | Chave grátis do PokéWallet (opcional; usada pelo `npm run sync`) |
+| `POKEWALLET_BASE` | `https://api.pokewallet.io` | Base da API PokéWallet |
 | `DEEPSEEK_API_KEY` | — | Chave da DeepSeek (obrigatória para o playbook) |
 | `DEEPSEEK_MODEL` | `deepseek-chat` | Modelo do copiloto |
 | `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | Endpoint compatível com OpenAI |
@@ -179,8 +201,9 @@ TypeScript roda direto no Node 24 nos pacotes; o app Next compila com SWC/Turbop
   agregando por nome — reprints herdam a regra.
 - Preço do deck usa a **variante mais barata por fonte** (EUR e USD separados).
 - Energia básica é sempre Standard e sem limite de cópias; não entra em "sem preço".
-- Imagens vêm de `assets.tcgdex.net` (precisam de internet); o banco é lido somente
-  para leitura em tempo de execução.
+- Imagens vêm de `assets.tcgdex.net`; quando a arte falta na base, o app tenta o
+  CDN do `images.pokemontcg.io` (`setId`/número) e, se não existir, mostra um
+  placeholder. O banco é lido somente para leitura em tempo de execução.
 - Anomalia conhecida: a TCGdex marca `Reversal Energy` (PAR 266, marca G) como Standard,
   fora do padrão das demais cartas G.
 - O meta vem do Limitless através do `r.jina.ai`, porque a rede local (Kaspersky) bloqueia
@@ -188,5 +211,8 @@ TypeScript roda direto no Node 24 nos pacotes; o app Next compila com SWC/Turbop
 
 ## Fonte de dados
 
-[TCGdex](https://tcgdex.dev) — API aberta. Preços agregados de Cardmarket e TCGplayer.
+[TCGdex](https://tcgdex.dev) — base aberta (cartas, nomes PT, textos e preços).
+[PokéWallet](https://pokewallet.io) — fonte opcional para completar/atualizar o catálogo
+(cartas, preços e imagens), com fallback automático para o TCGdex quando o limite acaba.
+Imagens de reserva vêm do CDN público do [pokemontcg.io](https://pokemontcg.io).
 Uso local e pessoal; imagens e textos pertencem aos detentores dos direitos.

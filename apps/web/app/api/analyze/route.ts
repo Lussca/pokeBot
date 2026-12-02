@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { matchArchetype } from '@pokebot/analysis';
 import { analyzeDeck, getStore } from '@/lib/deck';
+import { cardImageUrl } from '@/lib/images';
 import { loadMeta } from '@/lib/meta';
 import type { DeckEntryInput, ResolvedCardView } from '@/lib/types';
 
@@ -27,7 +28,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       setCode: record?.setCode ?? entry.setCode,
       localId: record?.localId ?? entry.localId,
       cardId: entry.card?.id ?? null,
-      image: record?.imageBase ? `${record.imageBase}/low.webp` : null,
+      image: cardImageUrl(record?.imageBase ?? null, record?.setId ?? null, record?.localId ?? null),
       category: entry.card?.category ?? null,
       trainerType: record?.trainerType ?? null,
       stage: entry.card?.stage ?? null,
