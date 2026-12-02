@@ -1,6 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { resolve } from 'node:path';
-import { cardFingerprint } from '@pokebot/rules';
+import { clusterCardIdentities } from '@pokebot/rules';
 
 export interface SearchFilters {
   q?: string;
@@ -141,19 +141,17 @@ function fillPrintingCounts(connection: DatabaseSync, items: CardRow[]): void {
     )
     .all(...names) as Array<Record<string, unknown>>;
 
+  const clusters = clusterRows(related);
   const counts = new Map<string, number>();
-  const fingerprintById = new Map<string, string>();
   for (const row of related) {
-    const name = String(row['name']);
-    const fingerprint = fingerprintOfRow(row);
-    fingerprintById.set(String(row['id']), fingerprint);
-    const key = `${name}|${fingerprint}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    const cluster = clusters.get(String(row['id']));
+    if (!cluster) continue;
+    counts.set(cluster, (counts.get(cluster) ?? 0) + 1);
   }
 
   for (const item of items) {
-    const fingerprint = fingerprintById.get(item.id);
-    item.printings = fingerprint ? (counts.get(`${item.name}|${fingerprint}`) ?? 1) : 1;
+    const cluster = clusters.get(item.id);
+    item.printings = cluster ? (counts.get(cluster) ?? 1) : 1;
   }
 }
 
@@ -205,9 +203,18 @@ function sameSetLocal(
   return rowSet === setCode && rowLocal === localId;
 }
 
-/** Identidade funcional da impressão (reimpressões compartilham). */
-function fingerprintOfRow(row: Record<string, unknown>): string {
-  return cardFingerprint({
+/** Campos usados para decidir se duas impressões são a mesma carta. */
+function identityFieldsOfRow(row: Record<string, unknown>): {
+  name: string;
+  category: string;
+  hp: number | null;
+  stage: string | null;
+  evolvesFrom: string | null;
+  trainerType: string | null;
+  energyType: string | null;
+  text: string;
+} {
+  return {
     name: row['name'] ? String(row['name']) : '',
     category: row['category'] ? String(row['category']) : '',
     hp: row['hp'] === null || row['hp'] === undefined ? null : Number(row['hp']),
@@ -215,10 +222,15 @@ function fingerprintOfRow(row: Record<string, unknown>): string {
     evolvesFrom: row['evolves_from'] ? String(row['evolves_from']) : null,
     trainerType: row['trainer_type'] ? String(row['trainer_type']) : null,
     energyType: row['energy_type'] ? String(row['energy_type']) : null,
-    text: row['text'] ? String(row['text']) : null,
-    attacks: row['attacks'] ? String(row['attacks']) : null,
-    abilities: row['abilities'] ? String(row['abilities']) : null,
-  });
+    text: row['text'] ? String(row['text']) : '',
+  };
+}
+
+/** id da carta -> id do grupo de identidade (mesma carta). */
+function clusterRows(rows: readonly Record<string, unknown>[]): Map<string, string> {
+  return clusterCardIdentities(
+    rows.map((row) => ({ id: String(row['id']), ...identityFieldsOfRow(row) })),
+  );
 }
 
 /**
@@ -247,44 +259,53 @@ export function listPrintings(name: string, reference?: PrintingReference): Prin
     )
     .all(name, name, base, base, alias, alias) as Array<Record<string, unknown>>;
 
-  const enriched = rows.map((row) => ({ row, fingerprint: fingerprintOfRow(row) }));
+  const clusters = clusterRows(rows);
 
   const referenced =
     reference && reference.setCode && reference.localId
-      ? enriched.find((item) => sameSetLocal(item.row, reference))
+      ? rows.find((row) => sameSetLocal(row, reference))
       : undefined;
   // Sem referência (ou referência não encontrada), usa a impressão preferida
   // (a primeira da ordenação: Standard primeiro).
-  const target = referenced?.fingerprint ?? enriched[0]?.fingerprint ?? null;
+  const targetId = referenced
+    ? clusters.get(String(referenced['id']))
+    : rows[0]
+      ? clusters.get(String(rows[0]['id']))
+      : undefined;
 
-  const legalCards = new Set(
-    enriched
-      .filter((item) => Number(item.row['standard']) === 1)
-      .map((item) => item.fingerprint),
-  );
+  const legalClusters = new Set<string>();
+  for (const row of rows) {
+    if (Number(row['standard']) !== 1) continue;
+    const cluster = clusters.get(String(row['id']));
+    if (cluster) legalClusters.add(cluster);
+  }
 
   // Mesma carta primeiro; demais cartas com o mesmo nome ficam no fim, marcadas.
-  return [...enriched]
-    .sort(
-      (a, b) =>
-        Number(b.fingerprint === target) - Number(a.fingerprint === target),
-    )
-    .map(({ row, fingerprint }) => ({
-      id: String(row['id']),
-      name: String(row['name']),
-      namePt: row['name_pt'] ? String(row['name_pt']) : null,
-      imageBase: row['image_base'] ? String(row['image_base']) : null,
-      setCode: row['set_code'] ? String(row['set_code']) : null,
-      localId: row['local_id'] ? String(row['local_id']) : null,
-      setName: row['set_name'] ? String(row['set_name']) : null,
-      category: String(row['category']) as PrintingRow['category'],
-      regulationMark: row['regulation_mark'] ? String(row['regulation_mark']) : null,
-      standard: Number(row['standard']) === 1,
-      standardInferred: Number(row['standard_inferred']) === 1,
-      rarity: row['rarity'] ? String(row['rarity']) : null,
-      usd: row['usd'] === null ? null : Number(row['usd']),
-      eur: row['eur'] === null ? null : Number(row['eur']),
-      sameCard: fingerprint === target,
-      cardLegal: legalCards.has(fingerprint),
-    }));
+  return [...rows]
+    .sort((a, b) => {
+      const aSame = clusters.get(String(a['id'])) === targetId ? 1 : 0;
+      const bSame = clusters.get(String(b['id'])) === targetId ? 1 : 0;
+      return bSame - aSame;
+    })
+    .map((row) => {
+      const cluster = clusters.get(String(row['id']));
+      return {
+        id: String(row['id']),
+        name: String(row['name']),
+        namePt: row['name_pt'] ? String(row['name_pt']) : null,
+        imageBase: row['image_base'] ? String(row['image_base']) : null,
+        setCode: row['set_code'] ? String(row['set_code']) : null,
+        localId: row['local_id'] ? String(row['local_id']) : null,
+        setName: row['set_name'] ? String(row['set_name']) : null,
+        category: String(row['category']) as PrintingRow['category'],
+        regulationMark: row['regulation_mark'] ? String(row['regulation_mark']) : null,
+        standard: Number(row['standard']) === 1,
+        standardInferred: Number(row['standard_inferred']) === 1,
+        rarity: row['rarity'] ? String(row['rarity']) : null,
+        usd: row['usd'] === null ? null : Number(row['usd']),
+        eur: row['eur'] === null ? null : Number(row['eur']),
+        sameCard: cluster !== undefined && cluster === targetId,
+        cardLegal: cluster !== undefined && legalClusters.has(cluster),
+      };
+    });
 }

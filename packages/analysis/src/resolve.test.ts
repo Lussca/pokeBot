@@ -127,6 +127,30 @@ const cards: CardRecord[] = [
     localId: '021',
     standard: true,
   }),
+  card({
+    id: 'boss-old',
+    name: "Boss's Orders",
+    category: 'trainer',
+    stage: null,
+    trainerType: 'supporter',
+    text: "Switch 1 of your opponent's Benched Pokémon with their Active Pokémon.",
+    setCode: 'BRS',
+    localId: '132',
+    standard: false,
+    regulationMark: 'D',
+  }),
+  card({
+    id: 'boss-new',
+    name: "Boss's Orders",
+    category: 'trainer',
+    stage: null,
+    trainerType: 'supporter',
+    text: "Switch in 1 of your opponent's Benched Pokémon to the Active Spot.",
+    setCode: 'MEG',
+    localId: '114',
+    standard: true,
+    regulationMark: 'I',
+  }),
 ];
 
 const roles = new Map<string, string[]>([
@@ -211,6 +235,13 @@ test('mesmo nome com efeito diferente não conta como reimpressão', () => {
   const { entries } = resolveDeckList(list, store);
   assert.equal(entries[0]?.card?.id, 'victini-old');
   assert.equal(entries[0]?.card?.standard, false);
+});
+
+test('errata de treinador conta como reimpressão', () => {
+  const list = parseDeckList("1 Boss's Orders BRS 132");
+  const { entries } = resolveDeckList(list, store);
+  assert.equal(entries[0]?.card?.id, 'boss-old');
+  assert.equal(entries[0]?.card?.standard, true);
 });
 
 test('examplesOfRole lista apenas cartas Standard', () => {

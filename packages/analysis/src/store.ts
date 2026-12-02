@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { cardFingerprint, normalizeCardName } from '@pokebot/rules';
+import { clusterCardIdentities, normalizeCardName } from '@pokebot/rules';
 import type { CardCategory } from '@pokebot/rules';
 
 export interface CardRecord {
@@ -24,8 +24,6 @@ export interface CardRecord {
   hp: number | null;
   text: string;
   attacks: Array<{ cost?: string[] }>;
-  /** Identidade funcional (reimpressões compartilham). Calculada na leitura do banco. */
-  fingerprint?: string;
 }
 
 export interface PriceInfo {
@@ -92,7 +90,20 @@ export function createStore(
   const aceSpecNames = new Set<string>();
   const radiantNames = new Set<string>();
   const prismNames = new Set<string>();
-  const legalIdentities = new Set<string>();
+  const clusters = clusterCardIdentities(
+    cards.map((card) => ({
+      id: card.id,
+      name: card.name,
+      category: card.category,
+      hp: card.hp,
+      stage: card.stage,
+      evolvesFrom: card.evolvesFrom,
+      trainerType: card.trainerType,
+      energyType: card.energyType,
+      text: card.text,
+    })),
+  );
+  const legalClusters = new Set<string>();
   const roleExamples = new Map<string, Set<string>>();
 
   for (const card of cards) {
@@ -114,7 +125,10 @@ export function createStore(
       }
     }
 
-    if (card.standard) legalIdentities.add(identityOf(card));
+    if (card.standard) {
+      const cluster = clusters.get(card.id);
+      if (cluster) legalClusters.add(cluster);
+    }
 
     if (card.standard) {
       for (const role of rolesByCard.get(card.id) ?? []) {
@@ -137,7 +151,11 @@ export function createStore(
       byName.get(normalizeCardName(name)) ?? byNamePt.get(normalizeCardName(name)) ?? [],
     rolesOf: (cardId) => [...(rolesByCard.get(cardId) ?? [])],
     pricesOf: (cardId) => [...(pricesByCard.get(cardId) ?? [])],
-    isCardLegal: (card) => card.standard || legalIdentities.has(identityOf(card)),
+    isCardLegal: (card) => {
+      if (card.standard) return true;
+      const cluster = clusters.get(card.id);
+      return cluster !== undefined && legalClusters.has(cluster);
+    },
     examplesOfRole: (role) => [...(roleExamples.get(role) ?? [])].sort(),
     flagsOf: (card) => {
       const key = normalizeCardName(card.name);
@@ -149,24 +167,6 @@ export function createStore(
       };
     },
   };
-}
-
-/** Identidade da carta; usa a pré-calculada do banco ou deriva dos campos. */
-function identityOf(card: CardRecord): string {
-  return (
-    card.fingerprint ??
-    cardFingerprint({
-      name: card.name,
-      category: card.category,
-      hp: card.hp,
-      stage: card.stage,
-      evolvesFrom: card.evolvesFrom,
-      trainerType: card.trainerType,
-      energyType: card.energyType,
-      text: card.text,
-      attacks: JSON.stringify(card.attacks),
-    })
-  );
 }
 
 interface CardRow {
@@ -190,7 +190,6 @@ interface CardRow {
   text: string | null;
   image_base: string | null;
   attacks: string | null;
-  abilities: string | null;
 }
 
 export function openSqliteStore(file: string): CardStore {
@@ -200,7 +199,7 @@ export function openSqliteStore(file: string): CardStore {
     .prepare(
       `SELECT id, name, name_pt, local_id, set_id, set_name, set_code, category, trainer_type,
               energy_type, stage, evolves_from, standard, standard_inferred, expanded,
-              rarity, hp, text, image_base, attacks, abilities
+              rarity, hp, text, image_base, attacks
          FROM cards`,
     )
     .all()
@@ -228,18 +227,6 @@ export function openSqliteStore(file: string): CardStore {
         hp: r.hp,
         text: r.text ?? '',
         attacks: parseAttacks(r.attacks),
-        fingerprint: cardFingerprint({
-          name: r.name,
-          category: r.category,
-          hp: r.hp,
-          stage: r.stage,
-          evolvesFrom: r.evolves_from,
-          trainerType: r.trainer_type,
-          energyType: r.energy_type,
-          text: r.text,
-          attacks: r.attacks,
-          abilities: r.abilities,
-        }),
       };
     });
 

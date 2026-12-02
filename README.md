@@ -169,10 +169,12 @@ TypeScript roda direto no Node 24 nos pacotes; o app Next compila com SWC/Turbop
   Assim, o `Judge SVI 176` (marca G) é jogável porque existe a reimpressão `POR 076`
   (marca J). O seletor de impressão mostra `Standard`, `reimpressão` ou `fora` em cada
   edição, e a busca "Somente Standard" inclui todas as impressões de uma carta legal.
-- **Mesmo nome ≠ mesma carta**: cartas diferentes que compartilham o nome (ex.: os
-  vários `Victini`, com ataques diferentes) são identidades separadas. O seletor de
-  impressão só mistura reimpressões de verdade; as demais aparecem em "outras cartas
-  chamadas …" e não são marcadas como `reimpressão`.
+- **Mesmo nome ≠ mesma carta**: Pokémon diferentes que compartilham o nome (ex.: os
+  vários `Victini`, com ataques diferentes) são identidades separadas. Em treinadores,
+  variação de redação por errata continua sendo a mesma carta (ex.: `Boss's Orders` antigo
+  = atual), mas efeitos realmente diferentes são cartas distintas (ex.: `Potion` que cura
+  20 vs 30). O seletor mostra as reimpressões juntas e as demais em "outras cartas
+  chamadas …", sem selo de `reimpressão`.
 - ACE SPEC e Radiant são detectados pela `rarity` (`ACE SPEC Rare`, `Radiant Rare`),
   agregando por nome — reprints herdam a regra.
 - Preço do deck usa a **variante mais barata por fonte** (EUR e USD separados).
