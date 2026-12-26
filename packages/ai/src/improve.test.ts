@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeImprovement } from './deepseek.ts';
+import { normalizeImprovement } from './claude.ts';
 import { isTeraPrinting } from './tera.ts';
 import { buildImprovementMessages } from './prompt.ts';
 import type { ImprovementInput } from './types.ts';

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CoachError, improveApi } from '@/lib/client';
+import { AiUnlock } from './AiUnlock';
 import type { DeckEntryInput, ImproveResponse, ImprovementPlan } from '@/lib/types';
 
 interface ImprovementModalProps {
@@ -271,10 +272,17 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
 
           {error && (
             <div className="p-5">
-              <p className="text-sm text-red-400">{error.message}</p>
+              <p className={`text-sm ${error.code === 'locked' ? 'text-neutral-300' : 'text-red-400'}`}>
+                {error.message}
+              </p>
+              {error.code === 'locked' && (
+                <AiUnlock
+                  onUnlock={() => setRequest((current) => ({ ...current, id: current.id + 1 }))}
+                />
+              )}
               {error.code === 'missing_key' && (
                 <p className="mt-2 text-[11px] text-neutral-500">
-                  Configure `DEEPSEEK_API_KEY` em `apps/web/.env.local` e reinicie o servidor.
+                  Configure `ANTHROPIC_API_KEY` em `apps/web/.env.local` ou na Vercel.
                 </p>
               )}
               {error.code === 'meta_missing' && (

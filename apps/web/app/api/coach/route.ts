@@ -1,14 +1,19 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { DeepSeekError, generatePlaybook, getCached, setCached } from '@pokebot/ai';
+import { AiError, generatePlaybook, getCached, setCached } from '@pokebot/ai';
 import type { CoachInput, PlaybookTone } from '@pokebot/ai';
+import { blockIfLocked } from '@/lib/ai-access';
 import { analyzeDeck, getStore } from '@/lib/deck';
 import type { DeckEntryInput } from '@/lib/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
 
 export async function POST(request: Request): Promise<NextResponse> {
+  const blocked = await blockIfLocked();
+  if (blocked) return blocked;
+
   let body: { text?: string; entries?: DeckEntryInput[]; tone?: string; refresh?: boolean };
   try {
     body = (await request.json()) as typeof body;
@@ -75,13 +80,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ playbook: cached, cached: true });
   }
 
-  const apiKey = process.env.DEEPSEEK_API_KEY?.trim();
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(
       {
         error: 'missing_key',
         message:
-          'Chave da DeepSeek não configurada. Crie apps/web/.env.local com DEEPSEEK_API_KEY=... e reinicie o servidor.',
+          'Chave do Claude não configurada. Defina ANTHROPIC_API_KEY no servidor.',
       },
       { status: 503 },
     );
@@ -92,7 +97,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     setCached(hash, playbook);
     return NextResponse.json({ playbook, cached: false, usage });
   } catch (error) {
-    if (error instanceof DeepSeekError) {
+    if (error instanceof AiError) {
       return NextResponse.json(
         { error: 'ai_error', message: error.message },
         { status: error.status },

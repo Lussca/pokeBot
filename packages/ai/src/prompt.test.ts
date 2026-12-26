@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractJson, normalizePlaybook } from './deepseek.ts';
+import { extractJson, normalizePlaybook } from './claude.ts';
 import { buildMessages } from './prompt.ts';
 import type { CoachInput } from './types.ts';
 

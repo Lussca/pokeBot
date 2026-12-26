@@ -1,18 +1,14 @@
-import { resolve } from 'node:path';
 import { parseDeckList } from '@pokebot/rules';
 import type { DeckList, ResolvedEntry } from '@pokebot/rules';
 import { buildDeckReport, openSqliteStore, resolveDeckList } from '@pokebot/analysis';
 import type { CardStore, DeckReport } from '@pokebot/analysis';
 import type { DeckEntryInput } from './types';
-
-const DB_FILE =
-  process.env.POKEBOT_DB ??
-  resolve(process.cwd(), '..', '..', 'packages', 'cards', 'data', 'pokebot.db');
+import { dbFile } from './db-file';
 
 let store: CardStore | null = null;
 
 export function getStore(): CardStore {
-  if (!store) store = openSqliteStore(DB_FILE);
+  if (!store) store = openSqliteStore(dbFile());
   return store;
 }
 

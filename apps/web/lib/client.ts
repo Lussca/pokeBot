@@ -58,6 +58,17 @@ export class CoachError extends Error {
   }
 }
 
+export async function unlockAiApi(password: string): Promise<void> {
+  const response = await fetch('/api/unlock', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ password }),
+  });
+  if (response.ok) return;
+  const data = (await response.json().catch(() => ({}))) as { message?: string };
+  throw new Error(data.message ?? 'Não foi possível liberar a IA.');
+}
+
 export async function coachApi(
   entries: DeckEntryInput[],
   options: { tone?: PlaybookTone; refresh?: boolean } = {},

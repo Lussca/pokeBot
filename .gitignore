@@ -10,3 +10,6 @@ dist/
 *.log
 .env
 .env.local
+
+# Cópia do banco que vai no deploy (npm run deploy-db)
+!apps/web/data/pokebot.db

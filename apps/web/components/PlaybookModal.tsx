@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { coachApi, CoachError } from '@/lib/client';
+import { AiUnlock } from './AiUnlock';
 import type { DeckEntryInput, Playbook, PlaybookTone } from '@/lib/types';
 
 interface PlaybookModalProps {
@@ -223,22 +224,20 @@ export function PlaybookModal({ open, entries, onClose }: PlaybookModalProps) {
 
           {error && (
             <div className="p-5">
-              <p className="text-sm text-red-400">{error.message}</p>
+              <p className={`text-sm ${error.code === 'locked' ? 'text-neutral-300' : 'text-red-400'}`}>
+                {error.message}
+              </p>
+              {error.code === 'locked' && (
+                <AiUnlock
+                  onUnlock={() => setRequest((current) => ({ ...current, id: current.id + 1 }))}
+                />
+              )}
               {error.code === 'missing_key' && (
-                <div className="mt-3 space-y-2 rounded-lg border border-neutral-800 bg-neutral-950 p-3 text-[11px] text-neutral-400">
-                  <p className="text-neutral-300">Como configurar:</p>
-                  <ol className="list-decimal space-y-1 pl-4">
-                    <li>
-                      Pegue a chave em{' '}
-                      <span className="text-neutral-200">platform.deepseek.com</span> → API keys.
-                    </li>
-                    <li>
-                      Crie <code className="text-emerald-300">apps/web/.env.local</code> com{' '}
-                      <code className="text-emerald-300">DEEPSEEK_API_KEY=sk-…</code>.
-                    </li>
-                    <li>Reinicie o `npm run dev`.</li>
-                  </ol>
-                </div>
+                <p className="mt-2 text-[11px] text-neutral-500">
+                  Crie a chave em platform.claude.com e salve como{' '}
+                  <code className="text-emerald-300">ANTHROPIC_API_KEY</code> em{' '}
+                  <code className="text-emerald-300">apps/web/.env.local</code> ou na Vercel.
+                </p>
               )}
             </div>
           )}

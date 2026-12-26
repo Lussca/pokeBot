@@ -10,14 +10,16 @@ import type {
 import { buildImprovementMessages, buildMessages } from './prompt.ts';
 import { aceSpecTotal, cardRequirementMet } from './requirements.ts';
 
-const DEFAULT_BASE = process.env.DEEPSEEK_BASE_URL ?? 'https://api.deepseek.com';
-const DEFAULT_MODEL = process.env.DEEPSEEK_MODEL ?? 'deepseek-chat';
+const API_URL = 'https://api.anthropic.com/v1/messages';
+const DEFAULT_MODEL = 'claude-haiku-5-5';
+/** O raciocínio do modelo também conta neste limite, por isso a folga. */
+const MAX_TOKENS = 8_000;
 
-export class DeepSeekError extends Error {
+export class AiError extends Error {
   readonly status: number;
   constructor(message: string, status = 502) {
     super(message);
-    this.name = 'DeepSeekError';
+    this.name = 'AiError';
     this.status = status;
   }
 }
@@ -58,13 +60,13 @@ function asStringList(value: unknown, max = 8): string[] {  if (!Array.isArray(v
 
 export function normalizePlaybook(parsed: unknown, input: CoachInput): Playbook {
   if (typeof parsed !== 'object' || parsed === null) {
-    throw new DeepSeekError('Resposta da IA não é um objeto JSON.', 502);
+    throw new AiError('Resposta da IA não é um objeto JSON.', 502);
   }
   const raw = parsed as Record<string, unknown>;
 
   const gameplan = asString(raw['gameplan']);
   if (gameplan === '') {
-    throw new DeepSeekError('Resposta da IA sem gameplan.', 502);
+    throw new AiError('Resposta da IA sem gameplan.', 502);
   }
 
   const deckNames = new Set(
@@ -165,7 +167,6 @@ export function normalizePlaybook(parsed: unknown, input: CoachInput): Playbook 
 
 export interface GenerateOptions {
   apiKey: string;
-  baseUrl?: string;
   model?: string;
   timeoutMs?: number;
 }
@@ -196,89 +197,93 @@ interface ChatResult {
 async function chatJson(
   messages: Array<{ role: 'system' | 'user'; content: string }>,
   options: GenerateOptions,
-  baseTokens: number,
 ): Promise<ChatResult> {
-  const baseUrl = (options.baseUrl ?? DEFAULT_BASE).replace(/\/+$/, '');
-  const model = options.model ?? DEFAULT_MODEL;
+  const model = options.model ?? (process.env.CLAUDE_MODEL?.trim() || DEFAULT_MODEL);
+  // Na API do Claude, as instruções de sistema vão fora da lista de mensagens.
+  const system = messages
+    .filter((message) => message.role === 'system')
+    .map((message) => message.content)
+    .join('\n\n');
+  const conversation = messages.filter((message) => message.role === 'user');
 
   const call = async (
     maxTokens: number,
-  ): Promise<{ content: string; finishReason: string | null; usage?: PlaybookResult['usage'] }> => {
-    const timeout = AbortSignal.timeout(options.timeoutMs ?? 45_000);
-
+  ): Promise<{ content: string; stopReason: string | null; usage?: PlaybookResult['usage'] }> => {
     let response: Response;
     try {
-      response = await fetch(`${baseUrl}/chat/completions`, {
+      response = await fetch(API_URL, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          authorization: `Bearer ${options.apiKey}`,
+          'x-api-key': options.apiKey,
+          'anthropic-version': '2023-06-01',
         },
-        body: JSON.stringify({
-          model,
-          messages,
-          response_format: { type: 'json_object' },
-          temperature: 0.2,
-          max_tokens: maxTokens,
-        }),
-        signal: timeout,
+        body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: conversation }),
+        signal: AbortSignal.timeout(options.timeoutMs ?? 120_000),
       });
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') {
-        throw new DeepSeekError('A IA demorou demais para responder.', 504);
+        throw new AiError('A IA demorou demais para responder.', 504);
       }
-      throw new DeepSeekError('Falha de rede ao chamar a DeepSeek.', 502);
+      throw new AiError('Falha de rede ao chamar o Claude.', 502);
     }
 
     if (!response.ok) {
-      const detail = await response.text().catch(() => '');
+      // O detalhe fica no log do servidor, não na tela.
+      console.error(`[ai] Claude respondeu ${response.status}:`, (await response.text().catch(() => '')).slice(0, 500));
       const message =
         response.status === 401
-          ? 'Chave da DeepSeek inválida.'
-          : `DeepSeek respondeu ${response.status}.`;
-      throw new DeepSeekError(
-        `${message} ${detail.slice(0, 200)}`.trim(),
-        response.status === 401 ? 401 : 502,
-      );
+          ? 'Chave do Claude inválida.'
+          : response.status === 429
+            ? 'Limite de uso do Claude atingido. Tente de novo em instantes.'
+            : `O Claude respondeu com erro ${response.status}. Confira o saldo e o modelo no Console.`;
+      throw new AiError(message, 502);
     }
 
     const data = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
-      usage?: PlaybookResult['usage'];
+      content?: Array<{ type: string; text?: string }>;
+      stop_reason?: string | null;
+      usage?: { input_tokens?: number; output_tokens?: number };
     };
 
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) throw new DeepSeekError('Resposta vazia da DeepSeek.', 502);
+    if (data.stop_reason === 'refusal') {
+      throw new AiError('O Claude não quis responder a este pedido.', 502);
+    }
 
+    const input = data.usage?.input_tokens ?? 0;
+    const output = data.usage?.output_tokens ?? 0;
     return {
-      content,
-      finishReason: data.choices?.[0]?.finish_reason ?? null,
-      usage: data.usage,
+      // A resposta pode começar com blocos de raciocínio: só o texto interessa.
+      content: (data.content ?? [])
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text ?? '')
+        .join(''),
+      stopReason: data.stop_reason ?? null,
+      usage: { prompt_tokens: input, completion_tokens: output, total_tokens: input + output },
     };
   };
 
   for (let attempt = 0; attempt < 2; attempt++) {
     // na segunda tentativa, dobra o limite de tokens
-    const result = await call(baseTokens * (attempt + 1));
+    const result = await call(MAX_TOKENS * (attempt + 1));
     try {
       return { parsed: extractJson(result.content), usage: result.usage };
     } catch {
       console.warn(
-        `[ai] resposta inválida (tentativa ${attempt + 1}, finish=${result.finishReason}):`,
+        `[ai] resposta inválida (tentativa ${attempt + 1}, stop=${result.stopReason}):`,
         result.content.replace(/\s+/g, ' ').slice(0, 240),
       );
     }
   }
 
-  throw new DeepSeekError('A IA retornou uma resposta incompleta. Tente novamente.', 502);
+  throw new AiError('A IA retornou uma resposta incompleta. Tente novamente.', 502);
 }
 
 export async function generatePlaybook(
   input: CoachInput,
   options: GenerateOptions,
 ): Promise<PlaybookResult> {
-  const baseTokens = input.tone === 'short' ? 1400 : 2800;
-  const { parsed, usage } = await chatJson(buildMessages(input), options, baseTokens);
+  const { parsed, usage } = await chatJson(buildMessages(input), options);
   return { playbook: normalizePlaybook(parsed, input), usage };
 }
 
@@ -291,13 +296,13 @@ export function normalizeImprovement(
   input: ImprovementInput,
 ): ImprovementPlan {
   if (typeof parsed !== 'object' || parsed === null) {
-    throw new DeepSeekError('Resposta da IA não é um objeto JSON.', 502);
+    throw new AiError('Resposta da IA não é um objeto JSON.', 502);
   }
   const raw = parsed as Record<string, unknown>;
 
   const summary = asString(raw['summary']);
   if (summary === '') {
-    throw new DeepSeekError('Resposta da IA sem resumo.', 502);
+    throw new AiError('Resposta da IA sem resumo.', 502);
   }
 
   interface WorkingCard {
@@ -479,6 +484,6 @@ export async function generateImprovement(
   input: ImprovementInput,
   options: GenerateOptions,
 ): Promise<ImprovementResult> {
-  const { parsed, usage } = await chatJson(buildImprovementMessages(input), options, 2600);
+  const { parsed, usage } = await chatJson(buildImprovementMessages(input), options);
   return { plan: normalizeImprovement(parsed, input), usage };
 }

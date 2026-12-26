@@ -1,6 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { resolve } from 'node:path';
 import { clusterCardIdentities } from '@pokebot/rules';
+import { dbFile } from './db-file';
 
 export interface SearchFilters {
   q?: string;
@@ -31,14 +31,10 @@ export interface CardRow {
   printings: number;
 }
 
-const DB_FILE =
-  process.env.POKEBOT_DB ??
-  resolve(process.cwd(), '..', '..', 'packages', 'cards', 'data', 'pokebot.db');
-
 let cached: DatabaseSync | null = null;
 
 export function db(): DatabaseSync {
-  if (!cached) cached = new DatabaseSync(DB_FILE, { readOnly: true });
+  if (!cached) cached = new DatabaseSync(dbFile(), { readOnly: true });
   return cached;
 }
 
