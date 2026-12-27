@@ -282,7 +282,7 @@ export function ImprovementModal({ open, entries, onClose, onApply }: Improvemen
               )}
               {error.code === 'missing_key' && (
                 <p className="mt-2 text-[11px] text-neutral-500">
-                  Configure `ANTHROPIC_API_KEY` em `apps/web/.env.local` ou na Vercel.
+                  Configure `GEMINI_API_KEY` em `apps/web/.env.local` ou na Vercel.
                 </p>
               )}
               {error.code === 'meta_missing' && (

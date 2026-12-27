@@ -80,13 +80,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ playbook: cached, cached: true });
   }
 
-  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(
       {
         error: 'missing_key',
         message:
-          'Chave do Claude não configurada. Defina ANTHROPIC_API_KEY no servidor.',
+          'Chave do Gemini não configurada. Defina GEMINI_API_KEY no servidor.',
       },
       { status: 503 },
     );

@@ -234,8 +234,8 @@ export function PlaybookModal({ open, entries, onClose }: PlaybookModalProps) {
               )}
               {error.code === 'missing_key' && (
                 <p className="mt-2 text-[11px] text-neutral-500">
-                  Crie a chave em platform.claude.com e salve como{' '}
-                  <code className="text-emerald-300">ANTHROPIC_API_KEY</code> em{' '}
+                  Crie a chave em aistudio.google.com/api-keys e salve como{' '}
+                  <code className="text-emerald-300">GEMINI_API_KEY</code> em{' '}
                   <code className="text-emerald-300">apps/web/.env.local</code> ou na Vercel.
                 </p>
               )}

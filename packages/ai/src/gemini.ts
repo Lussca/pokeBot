@@ -10,10 +10,12 @@ import type {
 import { buildImprovementMessages, buildMessages } from './prompt.ts';
 import { aceSpecTotal, cardRequirementMet } from './requirements.ts';
 
-const API_URL = 'https://api.anthropic.com/v1/messages';
-const DEFAULT_MODEL = 'claude-haiku-5-5';
+const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const DEFAULT_MODEL = 'gemini-3.8-flash';
+/** Usado quando o principal falha ou bate no limite do plano grátis. */
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 /** O raciocínio do modelo também conta neste limite, por isso a folga. */
-const MAX_TOKENS = 8_000;
+const MAX_TOKENS = 16_000;
 
 export class AiError extends Error {
   readonly status: number;
@@ -194,89 +196,94 @@ interface ChatResult {
   usage?: PlaybookResult['usage'];
 }
 
+interface GeminiResponse {
+  candidates?: Array<{
+    content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+    finishReason?: string;
+  }>;
+  promptFeedback?: { blockReason?: string };
+  usageMetadata?: { promptTokenCount?: number; totalTokenCount?: number };
+}
+
+function httpError(status: number, detail: string): AiError {
+  if (status === 401 || status === 403 || detail.includes('API_KEY_INVALID')) {
+    return new AiError('Chave do Gemini inválida ou sem permissão.', 502);
+  }
+  if (status === 429) {
+    return new AiError(
+      'Limite grátis do Gemini atingido. Tente em alguns minutos ou amanhã.',
+      429,
+    );
+  }
+  return new AiError(`O Gemini respondeu com erro ${status}. Tente novamente.`, 502);
+}
+
 async function chatJson(
   messages: Array<{ role: 'system' | 'user'; content: string }>,
   options: GenerateOptions,
 ): Promise<ChatResult> {
-  const model = options.model ?? (process.env.CLAUDE_MODEL?.trim() || DEFAULT_MODEL);
-  // Na API do Claude, as instruções de sistema vão fora da lista de mensagens.
-  const system = messages
-    .filter((message) => message.role === 'system')
-    .map((message) => message.content)
-    .join('\n\n');
-  const conversation = messages.filter((message) => message.role === 'user');
+  const join = (role: 'system' | 'user'): string =>
+    messages
+      .filter((message) => message.role === role)
+      .map((message) => message.content)
+      .join('\n\n');
+  const primary = options.model ?? (process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL);
 
-  const call = async (
-    maxTokens: number,
-  ): Promise<{ content: string; stopReason: string | null; usage?: PlaybookResult['usage'] }> => {
+  const call = async (model: string, maxOutputTokens: number): Promise<ChatResult> => {
     let response: Response;
     try {
-      response = await fetch(API_URL, {
+      response = await fetch(`${API_BASE}/${model}:generateContent`, {
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-api-key': options.apiKey,
-          'anthropic-version': '2023-06-01',
-        },
-        body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: conversation }),
+        // A chave vai no cabeçalho, nunca na URL, para não aparecer em logs.
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': options.apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: join('system') }] },
+          contents: [{ role: 'user', parts: [{ text: join('user') }] }],
+          generationConfig: { maxOutputTokens, responseMimeType: 'application/json' },
+        }),
         signal: AbortSignal.timeout(options.timeoutMs ?? 120_000),
       });
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') {
         throw new AiError('A IA demorou demais para responder.', 504);
       }
-      throw new AiError('Falha de rede ao chamar o Claude.', 502);
+      throw new AiError('Falha de rede ao chamar o Gemini.', 502);
     }
 
     if (!response.ok) {
       // O detalhe fica no log do servidor, não na tela.
-      console.error(`[ai] Claude respondeu ${response.status}:`, (await response.text().catch(() => '')).slice(0, 500));
-      const message =
-        response.status === 401
-          ? 'Chave do Claude inválida.'
-          : response.status === 429
-            ? 'Limite de uso do Claude atingido. Tente de novo em instantes.'
-            : `O Claude respondeu com erro ${response.status}. Confira o saldo e o modelo no Console.`;
-      throw new AiError(message, 502);
+      const detail = await response.text().catch(() => '');
+      console.error(`[ai] ${model} respondeu ${response.status}:`, detail.slice(0, 500));
+      throw httpError(response.status, detail);
     }
 
-    const data = (await response.json()) as {
-      content?: Array<{ type: string; text?: string }>;
-      stop_reason?: string | null;
-      usage?: { input_tokens?: number; output_tokens?: number };
-    };
-
-    if (data.stop_reason === 'refusal') {
-      throw new AiError('O Claude não quis responder a este pedido.', 502);
+    const data = (await response.json()) as GeminiResponse;
+    const candidate = data.candidates?.[0];
+    const content = (candidate?.content?.parts ?? [])
+      .filter((part) => !part.thought)
+      .map((part) => part.text ?? '')
+      .join('');
+    const input = data.usageMetadata?.promptTokenCount ?? 0;
+    const total = data.usageMetadata?.totalTokenCount ?? 0;
+    try {
+      return {
+        parsed: extractJson(content),
+        usage: { prompt_tokens: input, completion_tokens: total - input, total_tokens: total },
+      };
+    } catch {
+      const reason = data.promptFeedback?.blockReason ?? candidate?.finishReason ?? '?';
+      console.warn(`[ai] resposta inválida de ${model} (${reason}):`, content.slice(0, 240));
+      throw new AiError('A IA retornou uma resposta incompleta. Tente novamente.', 502);
     }
-
-    const input = data.usage?.input_tokens ?? 0;
-    const output = data.usage?.output_tokens ?? 0;
-    return {
-      // A resposta pode começar com blocos de raciocínio: só o texto interessa.
-      content: (data.content ?? [])
-        .filter((block) => block.type === 'text')
-        .map((block) => block.text ?? '')
-        .join(''),
-      stopReason: data.stop_reason ?? null,
-      usage: { prompt_tokens: input, completion_tokens: output, total_tokens: input + output },
-    };
   };
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    // na segunda tentativa, dobra o limite de tokens
-    const result = await call(MAX_TOKENS * (attempt + 1));
-    try {
-      return { parsed: extractJson(result.content), usage: result.usage };
-    } catch {
-      console.warn(
-        `[ai] resposta inválida (tentativa ${attempt + 1}, stop=${result.stopReason}):`,
-        result.content.replace(/\s+/g, ' ').slice(0, 240),
-      );
-    }
+  try {
+    return await call(primary, MAX_TOKENS);
+  } catch (error) {
+    if (error instanceof AiError && error.message.startsWith('Chave')) throw error;
+    // segunda e última tentativa: outro modelo e o dobro de tokens
+    return call(FALLBACK_MODEL, MAX_TOKENS * 2);
   }
-
-  throw new AiError('A IA retornou uma resposta incompleta. Tente novamente.', 502);
 }
 
 export async function generatePlaybook(

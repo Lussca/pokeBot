@@ -44,7 +44,7 @@ Plano completo: `C:\Users\8154\.opencode\plan\pokebot.md`.
   arquétipo usa e você não**.
 - Snapshot com data visível; dados ficam no mesmo SQLite (`meta_archetypes`, `meta_snapshots`).
 
-**Fase 4 — copiloto (Claude)** (concluída)
+**Fase 4 — copiloto (Gemini)** (concluída)
 
 - Botão **Playbook** (habilitado com 60 cartas) gera: gameplan, sequência de turnos,
   mulligan, **o que buscar** (busca → alvos), mapa de prêmios, **plano A/B** (na frente /
@@ -134,16 +134,16 @@ Variáveis de ambiente:
 | `TCGDEX_BASE` | `https://api.tcgdex.net/v2/en` | Base da API (permite trocar idioma) |
 | `POKEWALLET_API_KEY` | — | Chave grátis do PokéWallet (opcional; usada pelo `npm run sync`) |
 | `POKEWALLET_BASE` | `https://api.pokewallet.io` | Base da API PokéWallet |
-| `ANTHROPIC_API_KEY` | — | Chave do Claude (obrigatória para a IA) |
+| `GEMINI_API_KEY` | — | Chave do Gemini (obrigatória para a IA) |
 | `AI_PASSWORD` | — | Senha que libera a IA, 12+ caracteres (obrigatória na web) |
-| `CLAUDE_MODEL` | `claude-haiku-5-5` | Modelo do copiloto |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Modelo do copiloto |
 | `META_RELAY` | `https://r.jina.ai/` | Leitor usado para acessar o Limitless |
 | `META_BASE` | `https://limitlesstcg.com` | Site de origem do meta |
 | `META_TOP` | `20` | Quantos arquétipos baixar |
 | `META_FORCE` | `0` | `1` ignora o cache da coleta |
 
 Copiloto: copie `apps/web/.env.example` para `apps/web/.env.local` e preencha
-`ANTHROPIC_API_KEY` (https://platform.claude.com → API keys). Reinicie o servidor.
+`GEMINI_API_KEY` (https://aistudio.google.com/api-keys → Create API key). Reinicie o servidor.
 
 ## Deploy grátis (Vercel)
 
@@ -157,7 +157,7 @@ Copiloto: copie `apps/web/.env.example` para `apps/web/.env.local` e preencha
    ```
 
 2. Na [Vercel](https://vercel.com), importe o repositório com **Root Directory** = `apps/web`.
-3. Em *Environment Variables*, configure `ANTHROPIC_API_KEY` e `AI_PASSWORD`.
+3. Em *Environment Variables*, configure `GEMINI_API_KEY` e `AI_PASSWORD`.
 4. Deploy. Para atualizar cartas ou meta, repita o passo 1.
 
 Todo mundo usa a busca, o builder e a análise. O **playbook** e o **otimizar** pedem a senha,
@@ -182,8 +182,8 @@ packages/
 │  └─ src/      store · resolve · report · format · meta · cli
 ├─ meta/        coleta do meta no Limitless
 │  └─ src/      relay (r.jina.ai) · parse · ingest
-└─ ai/          copiloto Claude
-   └─ src/      prompt (grounding) · claude (API) · cache
+└─ ai/          copiloto Gemini
+   └─ src/      prompt (grounding) · gemini (API) · cache
 ```
 
 ## Decisões de implementação
